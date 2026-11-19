@@ -9,18 +9,16 @@ import (
 	"crypto/tls"
 	_ "embed"
 	"errors"
-	"hash"
 	"io"
 	"runtime"
 	"time"
 
 	"github.com/soypat/lcrypto"
-	"github.com/soypat/lcrypto/aesgcm"
-	"github.com/soypat/lcrypto/sha256"
 	"github.com/soypat/lcrypto/x509"
 	"github.com/soypat/lneto/crypto/tlsauto"
 	"tinygo.org/x/drivers/netdev"
 	nl "tinygo.org/x/drivers/netlink"
+	"tinygo.org/x/espradio/hwcrypto"
 	"tinygo.org/x/espradio/netlink"
 )
 
@@ -71,12 +69,7 @@ func main() {
 		Verifier: peerVerifier{&verifier},
 		Schemes:  verifier.Schemes(schemes[:0]),
 	}, tlsauto.ConnResources{
-		Suites: []tlsauto.Suite{{
-			ID:     0x1301,
-			KeyLen: 16,
-			AEAD:   [2]tlsauto.AEADCipher{new(aesgcm.Cipher), new(aesgcm.Cipher)},
-			Hash:   [2]hash.Hash{sha256.New(), sha256.New()},
-		}},
+		Suites:       []tlsauto.Suite{hwcrypto.TLSAES128GCMSHA256()},
 		HandshakeBuf: handshakeBuf[:],
 	})
 	netdev.UseNetdev(&link)
