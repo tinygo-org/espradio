@@ -32,7 +32,7 @@ func espradio_hal_init_clocks_go() {
 	// there is no WiFi MAC reset bit in DPORT.CORE_RST_EN (IDF's reset mask
 	// for the WiFi module is 0).
 	// See esp-radio/src/radio_clocks/clocks_ll/esp32.rs init_clocks().
-	esp.DPORT.SetWIFI_CLK_EN(0xFFFFFFFF)
+	esp.DPORT.WIFI_CLK_EN.Set(0xFFFFFFFF)
 }
 
 //export espradio_hal_disable_clocks_go
@@ -51,8 +51,8 @@ func espradio_hal_disable_clocks_go() {
 	}
 
 	// Disable WiFi clocks (DPORT_WIFI_CLK_WIFI_EN_M = 0x406).
-	cur := esp.DPORT.GetWIFI_CLK_EN()
-	esp.DPORT.SetWIFI_CLK_EN(cur &^ 0x00000406)
+	cur := esp.DPORT.WIFI_CLK_EN.Get()
+	esp.DPORT.WIFI_CLK_EN.Set(cur &^ 0x00000406)
 }
 
 //export espradio_hal_wifi_rtc_enable_iso_go
