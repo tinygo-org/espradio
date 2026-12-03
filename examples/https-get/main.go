@@ -15,6 +15,7 @@ import (
 
 	"github.com/soypat/lcrypto"
 	"github.com/soypat/lcrypto/x25519"
+	"github.com/soypat/lcrypto/x25519mlkem768"
 	"github.com/soypat/lcrypto/x509"
 	"github.com/soypat/lneto/crypto/tlsauto"
 	"tinygo.org/x/drivers/netdev"
@@ -69,7 +70,14 @@ func main() {
 		Verifier: peerVerifier{&verifier},
 		Schemes:  verifier.Schemes(schemes[:0]),
 		Suites:   []tlsauto.Suite{hwcrypto.TLSAES128GCMSHA256()},
+		// X25519MLKEM768 is the post-quantum hybrid of RFC 10024 4. Servers without it pick X25519.
 		KeyExchanges: []tlsauto.KeyExchange{{
+			ID:             x25519mlkem768.GroupID,
+			ClientShareLen: x25519mlkem768.ClientShareSize,
+			ServerShareLen: x25519mlkem768.ServerShareSize,
+			SharedLen:      x25519mlkem768.SharedSize,
+			NewExchanger:   func() tlsauto.Exchanger { return new(x25519mlkem768.Exchanger) },
+		}, {
 			ID:             x25519.GroupID,
 			ClientShareLen: x25519.ShareSize,
 			ServerShareLen: x25519.ShareSize,
