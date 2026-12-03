@@ -36,8 +36,8 @@ func espradio_hal_init_clocks_go() {
 	esp.APB_CTRL.WIFI_RST_EN.SetBits(halWiFiResetMask)
 	esp.APB_CTRL.WIFI_RST_EN.ClearBits(halWiFiResetMask)
 	esp.RTC_CNTL.DIG_ISO.ClearBits(esp.RTC_CNTL_DIG_ISO_WIFI_FORCE_ISO)
-	cur := esp.APB_CTRL.GetWIFI_CLK_EN()
-	esp.APB_CTRL.SetWIFI_CLK_EN(cur | halSystemWiFiClkEn)
+	cur := esp.APB_CTRL.WIFI_CLK_EN.Get()
+	esp.APB_CTRL.WIFI_CLK_EN.Set(cur | halSystemWiFiClkEn)
 }
 
 //export espradio_hal_disable_clocks_go
@@ -55,8 +55,8 @@ func espradio_hal_disable_clocks_go() {
 		}
 	}
 
-	cur := esp.APB_CTRL.GetWIFI_CLK_EN()
-	esp.APB_CTRL.SetWIFI_CLK_EN(cur &^ halSystemWiFiClkEn)
+	cur := esp.APB_CTRL.WIFI_CLK_EN.Get()
+	esp.APB_CTRL.WIFI_CLK_EN.Set(cur &^ halSystemWiFiClkEn)
 	esp.RTC_CNTL.DIG_PWC.SetBits(esp.RTC_CNTL_DIG_PWC_WIFI_FORCE_PD)
 	esp.RTC_CNTL.DIG_ISO.SetBits(esp.RTC_CNTL_DIG_ISO_WIFI_FORCE_ISO)
 }
