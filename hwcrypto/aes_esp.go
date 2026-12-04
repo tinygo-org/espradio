@@ -8,10 +8,12 @@ import (
 	"unsafe"
 )
 
+// Register offsets from ESP-IDF components/soc/esp32c3/include/soc/hwcrypto_reg.h,
+// the same on the ESP32-S3 and ESP32-C6.
 var (
-	aesKey  = (*[8]volatile.Register32)(unsafe.Pointer(&esp.AES.KEY_0))
-	aesIn   = (*[4]volatile.Register32)(unsafe.Pointer(&esp.AES.TEXT_IN_0))
-	aesOut  = (*[4]volatile.Register32)(unsafe.Pointer(&esp.AES.TEXT_OUT_0))
+	aesKey  = (*[8]volatile.Register32)(unsafe.Add(unsafe.Pointer(esp.AES), 0x00))
+	aesIn   = (*[4]volatile.Register32)(unsafe.Add(unsafe.Pointer(esp.AES), 0x20))
+	aesOut  = (*[4]volatile.Register32)(unsafe.Add(unsafe.Pointer(esp.AES), 0x30))
 	aesMode = &esp.AES.MODE
 )
 
