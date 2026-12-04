@@ -8,9 +8,10 @@ import (
 	"unsafe"
 )
 
+// Register offsets from ESP-IDF components/soc/esp32/include/soc/hwcrypto_reg.h.
 var (
-	aesKey  = (*[8]volatile.Register32)(unsafe.Pointer(&esp.AES.KEY_0))
-	aesText = (*[4]volatile.Register32)(unsafe.Pointer(&esp.AES.TEXT_0))
+	aesKey  = (*[8]volatile.Register32)(unsafe.Add(unsafe.Pointer(esp.AES), 0x10))
+	aesText = (*[4]volatile.Register32)(unsafe.Add(unsafe.Pointer(esp.AES), 0x30))
 )
 
 // The ESP32 reads the input from and writes the result to the same TEXT
