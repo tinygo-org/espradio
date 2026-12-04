@@ -9,19 +9,18 @@ import (
 	"crypto/tls"
 	_ "embed"
 	"errors"
-	"hash"
 	"io"
 	"runtime"
 	"time"
 
 	"github.com/soypat/lcrypto"
-	"github.com/soypat/lcrypto/aesgcm"
-	"github.com/soypat/lcrypto/sha256"
 	"github.com/soypat/lcrypto/x25519"
+	"github.com/soypat/lcrypto/x25519mlkem768"
 	"github.com/soypat/lcrypto/x509"
 	"github.com/soypat/lneto/crypto/tlsauto"
 	"tinygo.org/x/drivers/netdev"
 	nl "tinygo.org/x/drivers/netlink"
+	"tinygo.org/x/espradio/hwcrypto"
 	"tinygo.org/x/espradio/netlink"
 )
 
@@ -70,13 +69,15 @@ func main() {
 		Rand:     rand.Reader,
 		Verifier: peerVerifier{&verifier},
 		Schemes:  verifier.Schemes(schemes[:0]),
-		Suites: []tlsauto.Suite{{
-			ID:      0x1301,
-			KeyLen:  16,
-			NewAEAD: func() tlsauto.AEADCipher { return new(aesgcm.Cipher) },
-			NewHash: func() hash.Hash { return sha256.New() },
-		}},
+		Suites:   []tlsauto.Suite{hwcrypto.TLSAES128GCMSHA256()},
+		// X25519MLKEM768 is the post-quantum hybrid of RFC 10024 4. Servers without it pick X25519.
 		KeyExchanges: []tlsauto.KeyExchange{{
+			ID:             x25519mlkem768.GroupID,
+			ClientShareLen: x25519mlkem768.ClientShareSize,
+			ServerShareLen: x25519mlkem768.ServerShareSize,
+			SharedLen:      x25519mlkem768.SharedSize,
+			NewExchanger:   func() tlsauto.Exchanger { return new(x25519mlkem768.Exchanger) },
+		}, {
 			ID:             x25519.GroupID,
 			ClientShareLen: x25519.ShareSize,
 			ServerShareLen: x25519.ShareSize,
