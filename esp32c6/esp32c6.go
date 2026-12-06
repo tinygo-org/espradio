@@ -140,6 +140,27 @@ func espradio_hal_enable_bt_clocks_go() {
 	esp.MODEM_LPCON.CLK_CONF.SetBits(esp.MODEM_LPCON_CLK_CONF_CLK_COEX_EN)
 }
 
+const halZBClkMask = esp.MODEM_SYSCON_CLK_CONF_CLK_ZB_APB_EN |
+	esp.MODEM_SYSCON_CLK_CONF_CLK_ZB_MAC_EN
+
+const halZBBBClkMask = esp.MODEM_SYSCON_CLK_CONF1_CLK_WIFIBB_160X1_EN |
+	esp.MODEM_SYSCON_CLK_CONF1_CLK_WIFIBB_80X1_EN |
+	esp.MODEM_SYSCON_CLK_CONF1_CLK_WIFIBB_40X1_EN |
+	esp.MODEM_SYSCON_CLK_CONF1_CLK_WIFIBB_80X_EN |
+	esp.MODEM_SYSCON_CLK_CONF1_CLK_WIFIBB_40X_EN |
+	esp.MODEM_SYSCON_CLK_CONF1_CLK_WIFIBB_80M_EN |
+	esp.MODEM_SYSCON_CLK_CONF1_CLK_WIFIBB_44M_EN |
+	esp.MODEM_SYSCON_CLK_CONF1_CLK_WIFIBB_40M_EN |
+	esp.MODEM_SYSCON_CLK_CONF1_CLK_WIFIBB_22M_EN
+
+// EnableIEEE802154Clocks follows enable_ieee802154() in esp-hal
+// esp-radio/src/radio_clocks/clocks_ll/esp32c6.rs.
+func EnableIEEE802154Clocks() {
+	espradio_hal_enable_bt_clocks_go()
+	esp.MODEM_SYSCON.CLK_CONF.SetBits(halZBClkMask)
+	esp.MODEM_SYSCON.CLK_CONF1.SetBits(halZBBBClkMask)
+}
+
 // espradio_hal_chip_minor_version_go reads WAFER_VERSION_MINOR, bits 21:18 of
 // EFUSE_RD_MAC_SPI_SYS_3_REG (ESP-IDF soc/esp32c6/include/soc/efuse_reg.h).
 //

@@ -268,3 +268,19 @@ Measures the driver with no TCP/IP stack in between. It connects to an access po
 ```
 tinygo flash -target xiao-esp32c3 -ldflags="-X main.ssid=yourssid -X main.password=yourpassword -X main.ip=192.168.1.99" -monitor ./examples/bench-low-level
 ```
+
+### ieee802154-sniff
+
+Receives every IEEE 802.15.4 frame on one channel and prints it in hex. Set `channel` to 11 through 26. This only works on the ESP32-C6.
+
+```
+tinygo flash -target xiao-esp32c6 -ldflags="-X main.channel=15" -monitor ./examples/ieee802154-sniff
+```
+
+### ieee802154-beacon
+
+Sends an IEEE 802.15.4 beacon request on each channel and prints the beacons that come back, for example from a Zigbee coordinator. This only works on the ESP32-C6.
+
+```
+tinygo flash -target xiao-esp32c6 -monitor ./examples/ieee802154-beacon
+```

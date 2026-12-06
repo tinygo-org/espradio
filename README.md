@@ -25,6 +25,7 @@ On the `esp32` the Bluetooth controller needs 64 KB of RAM at a fixed address. T
 - WiFi station (STA) and soft-AP modes
 - WiFi scanning
 - ESP-NOW peer-to-peer messaging, no access point or TCP/IP needed
+- IEEE 802.15.4 raw frame send and receive on the `esp32c6`, the radio layer for Zigbee and Thread
 - Go stdlib `net` support using the TinyGo `netdev`/`netlink` interface
 - Pure-Go TCP/IP stack with DHCP, DNS, and NTP (uses [`lneto`](https://github.com/soypat/lneto))
 - TCP and UDP Berkeley sockets API
