@@ -770,6 +770,15 @@ static void ble_config_init(esp_bt_controller_config_t *cfg) {
 #define BLE_CHECK(call) do { int _rc = (call); if (_rc != 0) { \
     BLE_DBG("ble: %s -> %d\n", #call, _rc); return -__LINE__; } } while (0)
 
+/* BLE and IEEE 802.15.4 share the baseband, as in esp-hal btbb_enable. */
+void espradio_btbb_init_once(void) {
+    static bool done;
+    if (!done) {
+        done = true;
+        bt_bb_v2_init_cmplx(1);
+    }
+}
+
 /* Same order as ble_init() in esp-hal esp-radio/src/ble/npl.rs. */
 int espradio_ble_init(void) {
     static esp_bt_controller_config_t cfg;
@@ -784,7 +793,7 @@ int espradio_ble_init(void) {
     BLE_CHECK(r_ble_get_npl_element_info(&cfg, npl_info));
 
     esp_phy_enable(PHY_MODEM_BT);
-    bt_bb_v2_init_cmplx(1);
+    espradio_btbb_init_once();
     coex_pti_v2();
     BLE_CHECK(esp_ble_register_bb_funcs());
 
