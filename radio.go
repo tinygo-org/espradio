@@ -39,7 +39,10 @@ var (
 
 const schedTickerMs = 5
 
-var schedStarted bool
+var (
+	schedStarted bool
+	bleInited    bool
+)
 
 func startSchedTicker() {
 	schedStarted = true
@@ -462,6 +465,11 @@ func enable(config Config) error {
 			return ErrEnableFailed
 		}
 		return ErrAlreadyEnabled
+	}
+
+	// BLE init already brought the PHY up and clearing it then breaks association.
+	if !bleInited {
+		clearBlobBSS()
 	}
 
 	// Before anything can register a handler: on ESP32 these tables sit in a

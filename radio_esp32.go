@@ -123,3 +123,17 @@ func btISR8Handler(interrupt.Interrupt) {
 	C.espradio_bt_isr_latch_8()
 	kickSched()
 }
+
+// The blob's globals sit after _ebss, which startup does not clear.
+//
+//go:extern _ebss
+var blobBSSStart [0]byte
+
+//go:extern _wifi_bss_end
+var blobBSSEnd [0]byte
+
+func clearBlobBSS() {
+	for p := uintptr(unsafe.Pointer(&blobBSSStart)); p < uintptr(unsafe.Pointer(&blobBSSEnd)); p += 4 {
+		*(*uint32)(unsafe.Pointer(p)) = 0
+	}
+}
