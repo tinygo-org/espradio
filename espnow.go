@@ -1,11 +1,10 @@
-//go:build esp32c3 || esp32c3_qemu_target || esp32c6 || esp32s3 || esp32
+//go:build esp32c3 || esp32c3_qemu_target || esp32c6 || esp32c5 || esp32s3 || esp32
 
 package espradio
 
 /*
 #cgo CFLAGS: -Iblobs/include
 #cgo CFLAGS: -Iblobs/include/local
-#cgo CFLAGS: -DCONFIG_SOC_WIFI_NAN_SUPPORT=0
 #cgo CFLAGS: -DESPRADIO_PHY_PATCH_ROMFUNCS=0
 #cgo CFLAGS: -fno-short-enums
 
