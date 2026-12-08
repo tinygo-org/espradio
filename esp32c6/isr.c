@@ -94,3 +94,19 @@ void espradio_wifi_unmask(void) {
         ESPRADIO_PLIC_ENABLE_REG |=  (1u << ESPRADIO_GPIO_CPU_INT);
     }
 }
+
+/* Must match btCPUIntMAC and btCPUIntTimer in radio_esp32c6.go. */
+#define ESPRADIO_BT_CPU_INT_MAC        28u
+#define ESPRADIO_BT_CPU_INT_TIMER      30u
+
+/* Route the BT sources to their CPU lines with level type, as ESP-IDF does
+ * for the WiFi lines (components/esp_wifi/esp32c6/esp_adapter.c). */
+void espradio_bt_enable_hw_interrupts(void) {
+    intr_matrix_set(0, ETS_BT_MAC_INTR_SOURCE, ESPRADIO_BT_CPU_INT_MAC);
+    intr_matrix_set(0, ETS_LP_TIMER_INTR_SOURCE, ESPRADIO_BT_CPU_INT_TIMER);
+    ESPRADIO_PLIC_TYPE_REG &= ~((1u << ESPRADIO_BT_CPU_INT_MAC) | (1u << ESPRADIO_BT_CPU_INT_TIMER));
+    ESPRADIO_PLIC_PRI_REG(ESPRADIO_BT_CPU_INT_MAC) = 6u;
+    ESPRADIO_PLIC_PRI_REG(ESPRADIO_BT_CPU_INT_TIMER) = 6u;
+    ESPRADIO_PLIC_ENABLE_REG |= (1u << ESPRADIO_BT_CPU_INT_MAC) | (1u << ESPRADIO_BT_CPU_INT_TIMER);
+    __asm__ volatile ("fence" ::: "memory");
+}

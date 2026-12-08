@@ -1,4 +1,4 @@
-//go:build !esp32 && !esp32c3 && !esp32s3 && !esp32c6
+//go:build !esp32 && !esp32c3 && !esp32s3 && !esp32c6 && !esp32c5
 
 /* BLE is available on the ESP32, the ESP32-C3, the ESP32-S3 and the ESP32-C6 only.
  * This file supplies the stubs for the other targets.
