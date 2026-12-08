@@ -1,7 +1,7 @@
-//go:build esp32c6
+//go:build esp32c6 || esp32c5
 
-/* BLE controller driver for the ESP32-C6 NimBLE controller in libble_app.a.
- * Follows esp-hal esp-radio/src/ble/npl.rs and os_adapter_esp32c6.rs. */
+/* BLE controller driver for the ESP32-C6 and ESP32-C5 NimBLE controller in
+ * libble_app.a. Follows esp-hal esp-radio/src/ble/npl.rs and os_adapter_esp32c6.rs. */
 
 #include "espradio.h"
 #include "esp_bt.h"
@@ -28,17 +28,16 @@
 #define ACL_DATA_MBUF_LEADINGSPACE 4
 #define EVENTQ_LEN              32
 
+/* The C5 BLE timer runs from the main XTAL divided to 100 kHz, the ESP-IDF
+ * default in components/bt/controller/esp32c5/bt.c ble_rtc_clk_init. */
+#if CONFIG_IDF_TARGET_ESP32C6
+#define ESPRADIO_BLE_RTC_FREQ   32000
+#else
+#define ESPRADIO_BLE_RTC_FREQ   100000
+#endif
+
 #define BT_MAC_INTR_SOURCE      4
 #define LP_TIMER_INTR_SOURCE    7
-
-/* Must match btCPUIntMAC and btCPUIntTimer in radio_esp32c6.go. */
-#define BT_CPU_INT_MAC          28u
-#define BT_CPU_INT_TIMER        30u
-
-#define PLIC_BASE               0x20001000u
-#define PLIC_ENABLE_REG         (*(volatile uint32_t *)(PLIC_BASE + 0x00u))
-#define PLIC_TYPE_REG           (*(volatile uint32_t *)(PLIC_BASE + 0x04u))
-#define PLIC_PRI_REG(n)         (*(volatile uint32_t *)(PLIC_BASE + 0x10u + (uint32_t)(n) * 4u))
 
 extern void *espradio_malloc(size_t size);
 extern void  espradio_free(void *p);
@@ -605,11 +604,14 @@ static int ext_ecc_gen_dh_key(const uint8_t *x, const uint8_t *y, const uint8_t 
     return -1;
 }
 
+#if CONFIG_IDF_TARGET_ESP32C6
 static void ext_reset_modem(uint8_t mdl_opts, uint8_t start) {
     (void)mdl_opts; (void)start;
 }
+#endif
 
-/* Layout of ext_funcs_t for the ESP32-C6, from esp-hal esp-radio/src/ble/npl.rs. */
+/* Layout of ext_funcs_t from esp-hal esp-radio/src/ble/npl.rs. The C5 has no
+ * esp_reset_modem, as in ESP-IDF components/bt/controller/esp32c5/bt.c. */
 static const struct {
     uint32_t ext_version;
     int (*esp_intr_alloc)(int, int, void *, void *, void **);
@@ -622,13 +624,18 @@ static const struct {
     uint32_t (*os_random)(void);
     int (*ecc_gen_key_pair)(uint8_t *, uint8_t *);
     int (*ecc_gen_dh_key)(const uint8_t *, const uint8_t *, const uint8_t *, uint8_t *);
+#if CONFIG_IDF_TARGET_ESP32C6
     void (*esp_reset_modem)(uint8_t, uint8_t);
+#endif
     uint32_t magic;
 } s_ext_funcs = {
     EXT_FUNCS_VERSION,
     ext_intr_alloc, ext_intr_free, ext_malloc, ext_free,
     ext_task_create, ext_task_delete, ext_osi_assert, ext_os_random,
-    ext_ecc_gen_key_pair, ext_ecc_gen_dh_key, ext_reset_modem,
+    ext_ecc_gen_key_pair, ext_ecc_gen_dh_key,
+#if CONFIG_IDF_TARGET_ESP32C6
+    ext_reset_modem,
+#endif
     EXT_FUNCS_MAGIC,
 };
 
@@ -643,18 +650,6 @@ static void run_isr(bt_isr_fn_t fn, void *arg) {
 
 void espradio_bt_isr_dispatch_mac(void) { run_isr(s_isr_mac_fn, s_isr_mac_arg); }
 void espradio_bt_isr_dispatch_timer(void) { run_isr(s_isr_timer_fn, s_isr_timer_arg); }
-
-/* Route the BT sources to their CPU lines with level type, as ESP-IDF does
- * for the WiFi lines (components/esp_wifi/esp32c6/esp_adapter.c). */
-void espradio_bt_enable_hw_interrupts(void) {
-    intr_matrix_set(0, BT_MAC_INTR_SOURCE, BT_CPU_INT_MAC);
-    intr_matrix_set(0, LP_TIMER_INTR_SOURCE, BT_CPU_INT_TIMER);
-    PLIC_TYPE_REG &= ~((1u << BT_CPU_INT_MAC) | (1u << BT_CPU_INT_TIMER));
-    PLIC_PRI_REG(BT_CPU_INT_MAC) = 6u;
-    PLIC_PRI_REG(BT_CPU_INT_TIMER) = 6u;
-    PLIC_ENABLE_REG |= (1u << BT_CPU_INT_MAC) | (1u << BT_CPU_INT_TIMER);
-    __asm__ volatile ("fence" ::: "memory");
-}
 
 /* The controller runs as a goroutine and its timers fire from schedOnce(). */
 void espradio_bt_sched_tick(void) {}
@@ -719,7 +714,8 @@ int espradio_vhci_write(const uint8_t *data, int len) {
 /* ─── Controller start ─── */
 
 static void ble_config_init(esp_bt_controller_config_t *cfg) {
-    /* Same values as create_ble_config() in esp-hal os_adapter_esp32c6.rs. */
+    /* Same values as create_ble_config() in esp-hal os_adapter_esp32c6.rs and
+     * os_adapter_esp32c5.rs. */
     memset(cfg, 0, sizeof(*cfg));
     cfg->config_version = CONFIG_VERSION;
     cfg->ble_ll_resolv_list_size = 4;
@@ -730,7 +726,7 @@ static void ble_config_init(esp_bt_controller_config_t *cfg) {
     cfg->ble_ll_rsp_dup_list_count = 20;
     cfg->ble_ll_adv_dup_list_count = 20;
     cfg->ble_ll_tx_pwr_dbm = 9;
-    cfg->rtc_freq = 32000;
+    cfg->rtc_freq = ESPRADIO_BLE_RTC_FREQ;
     cfg->ble_ll_sca = 60;
     cfg->ble_ll_scan_phy_number = 2;
     cfg->ble_ll_conn_def_auth_pyld_tmo = 3000;
@@ -753,9 +749,14 @@ static void ble_config_init(esp_bt_controller_config_t *cfg) {
     cfg->controller_run_cpu = 0;
     cfg->cca_rssi_thresh = 256 - 65;
     cfg->ble_scan_classify_filter_enable = 1;
+#if CONFIG_IDF_TARGET_ESP32C6
     cfg->main_xtal_freq = 40;
     cfg->version_num = espradio_hal_chip_minor_version_go();
     cfg->cpu_freq_mhz = 160;
+#else
+    cfg->main_xtal_freq = 48;
+    cfg->cpu_freq_mhz = 240;
+#endif
     cfg->csa2_select = 1;
     cfg->scan_backoff_upperlimitmax = 256;
     cfg->vhci_enabled = 1;

@@ -107,3 +107,24 @@ void espradio_wifi_unmask(void) {
 
     intr_matrix_set(0, ETS_GPIO_INTR_SOURCE, ESPRADIO_GPIO_CPU_INT);
 }
+
+/* Must match btCPUIntMAC and btCPUIntTimer in radio_esp32c5.go. */
+#define ESPRADIO_BT_CPU_INT_MAC        28u
+#define ESPRADIO_BT_CPU_INT_TIMER      30u
+
+static void espradio_bt_line_enable(uint32_t n) {
+    ESPRADIO_CLIC_ATTR(n) = 0xc0;
+    ESPRADIO_CLIC_CTL(n) = (6u << 5) | 0x1fu;
+    ESPRADIO_CLIC_IP(n) = 0;
+    ESPRADIO_CLIC_IE(n) = 1;
+}
+
+/* Route the BT sources to their CPU lines with level type and priority 6, as
+ * for the WiFi line above. */
+void espradio_bt_enable_hw_interrupts(void) {
+    intr_matrix_set(0, ETS_BT_MAC_INTR_SOURCE, ESPRADIO_BT_CPU_INT_MAC);
+    intr_matrix_set(0, ETS_LP_TIMER_INTR_SOURCE, ESPRADIO_BT_CPU_INT_TIMER);
+    espradio_bt_line_enable(ESPRADIO_BT_CPU_INT_MAC);
+    espradio_bt_line_enable(ESPRADIO_BT_CPU_INT_TIMER);
+    __asm__ volatile ("fence" ::: "memory");
+}

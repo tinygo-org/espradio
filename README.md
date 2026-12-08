@@ -12,7 +12,7 @@ Currently supports WiFi on the following processors:
 - [`esp32c6`](https://www.espressif.com/en/products/socs/esp32-c6) single-core 32-bit RISC-V MCU with WiFi 6
 - [`esp32c5`](https://www.espressif.com/en/products/socs/esp32-c5) single-core 32-bit RISC-V MCU with dual band 2.4 GHz and 5 GHz WiFi 6
 
-Bluetooth Low Energy is now supported on the `esp32`, `esp32c3`, `esp32s3` and `esp32c6`. See the TinyGo [`bluetooth`](https://github.com/tinygo-org/bluetooth) package for more information.
+Bluetooth Low Energy is now supported on the `esp32`, `esp32c3`, `esp32s3`, `esp32c6` and `esp32c5`. See the TinyGo [`bluetooth`](https://github.com/tinygo-org/bluetooth) package for more information.
 
 The `esp32c6` and `esp32c5` need a TinyGo version with WiFi support for these chips in their linker scripts and runtimes.
 

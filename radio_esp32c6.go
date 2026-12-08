@@ -53,7 +53,7 @@ func wifiISRHandler(interrupt.Interrupt) {
 	kickSched()
 }
 
-// CPU interrupt numbers for BT, must match bt_ble_esp32c6.c.
+// CPU interrupt numbers for BT, must match esp32c6/isr.c.
 const (
 	btCPUIntMAC   = 28
 	btCPUIntTimer = 30

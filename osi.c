@@ -1896,7 +1896,7 @@ wifi_osi_funcs_t espradio_osi_funcs = {
     ._magic = ESP_WIFI_OS_ADAPTER_MAGIC,
 };
 
-/* Timer access for the ESP32-C6 BLE porting layer in bt_ble_esp32c6.c. */
+/* Timer access for the ESP32-C6 and ESP32-C5 BLE porting layer in bt_ble_npl.c. */
 void espradio_timer_setfn_ext(void *ptimer, void *fn, void *arg) { espradio_timer_setfn(ptimer, fn, arg); }
 void espradio_timer_arm_ext(void *ptimer, uint32_t ms, bool repeat) { espradio_timer_arm(ptimer, ms, repeat); }
 void espradio_timer_disarm_ext(void *ptimer) { espradio_timer_disarm(ptimer); }

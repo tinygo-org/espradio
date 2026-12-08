@@ -40,6 +40,23 @@ const halFEClkMask = esp.MODEM_SYSCON_CLK_CONF1_CLK_FE_APB_EN |
 const halLPClkMask = esp.MODEM_LPCON_CLK_CONF_CLK_WIFIPWR_EN |
 	esp.MODEM_LPCON_CLK_CONF_CLK_COEX_EN
 
+const halBTClkMask = esp.MODEM_SYSCON_CLK_CONF1_CLK_FE_APB_EN |
+	esp.MODEM_SYSCON_CLK_CONF1_CLK_BT_APB_EN |
+	esp.MODEM_SYSCON_CLK_CONF1_CLK_BTBB_EN |
+	esp.MODEM_SYSCON_CLK_CONF1_CLK_BTMAC_EN |
+	esp.MODEM_SYSCON_CLK_CONF1_CLK_FE_20M_EN |
+	esp.MODEM_SYSCON_CLK_CONF1_CLK_FE_40M_EN |
+	esp.MODEM_SYSCON_CLK_CONF1_CLK_FE_80M_EN |
+	esp.MODEM_SYSCON_CLK_CONF1_CLK_FE_160M_EN
+
+const halBTSecClkMask = esp.MODEM_SYSCON_CLK_CONF_CLK_ETM_EN |
+	esp.MODEM_SYSCON_CLK_CONF_CLK_MODEM_SEC_EN |
+	esp.MODEM_SYSCON_CLK_CONF_CLK_MODEM_SEC_ECB_EN |
+	esp.MODEM_SYSCON_CLK_CONF_CLK_MODEM_SEC_CCM_EN |
+	esp.MODEM_SYSCON_CLK_CONF_CLK_MODEM_SEC_BAH_EN |
+	esp.MODEM_SYSCON_CLK_CONF_CLK_MODEM_SEC_APB_EN |
+	esp.MODEM_SYSCON_CLK_CONF_CLK_BLE_TIMER_EN
+
 var halWiFiClockRefcnt atomic.Uint32
 
 var modemClocksDone atomic.Bool
@@ -119,6 +136,26 @@ func espradio_hal_wifi_rtc_disable_iso_go() {}
 func espradio_hal_reset_wifi_mac_go() {
 	esp.MODEM_SYSCON.MODEM_RST_CONF.SetBits(esp.MODEM_SYSCON_MODEM_RST_CONF_RST_WIFIMAC)
 	esp.MODEM_SYSCON.MODEM_RST_CONF.ClearBits(esp.MODEM_SYSCON_MODEM_RST_CONF_RST_WIFIMAC)
+}
+
+// espradio_hal_enable_bt_clocks_go follows enable_bt() in esp-hal
+// esp-radio/src/radio_clocks/clocks_ll/esp32c5.rs. The BLE timer runs from the
+// main XTAL divided to 100 kHz, the default of ble_rtc_clk_init in ESP-IDF
+// components/bt/controller/esp32c5/bt.c.
+//
+//export espradio_hal_enable_bt_clocks_go
+func espradio_hal_enable_bt_clocks_go() {
+	initModemClocks()
+	esp.MODEM_SYSCON.CLK_CONF.SetBits(halBTSecClkMask)
+	esp.MODEM_SYSCON.CLK_CONF1.SetBits(halBTClkMask)
+	esp.MODEM_LPCON.CLK_CONF.SetBits(esp.MODEM_LPCON_CLK_CONF_CLK_COEX_EN)
+
+	esp.MODEM_LPCON.SetLP_TIMER_CONF_CLK_LP_TIMER_SEL_OSC_SLOW(0)
+	esp.MODEM_LPCON.SetLP_TIMER_CONF_CLK_LP_TIMER_SEL_OSC_FAST(0)
+	esp.MODEM_LPCON.SetLP_TIMER_CONF_CLK_LP_TIMER_SEL_XTAL32K(0)
+	esp.MODEM_LPCON.SetLP_TIMER_CONF_CLK_LP_TIMER_SEL_XTAL(1)
+	esp.MODEM_LPCON.SetLP_TIMER_CONF_CLK_LP_TIMER_DIV_NUM(48_000_000/100_000 - 1)
+	esp.MODEM_LPCON.SetCLK_CONF_CLK_LP_TIMER_EN(1)
 }
 
 // espradio_hal_chip_minor_version_go reads WAFER_VERSION_MINOR, bits 3:0 of
