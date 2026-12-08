@@ -34,9 +34,9 @@ static void blob_cb_noop(void) { }
 
 /* DMA-corruption workaround tables: relocate heap-allocated function-pointer
  * tables to static .bss where DMA cannot reach.  Only needed on ESP32-C3/S3;
- * on the original ESP32 and the ESP32-C6 the blob manages these tables itself
- * and the entry counts differ, so these are compiled out there. */
-#define ESPRADIO_RELOCATE_BLOB_TABLES (!CONFIG_IDF_TARGET_ESP32 && !CONFIG_IDF_TARGET_ESP32C6)
+ * on the original ESP32, the ESP32-C6 and the ESP32-C5 the blob manages these
+ * tables itself and the entry counts differ, so these are compiled out there. */
+#define ESPRADIO_RELOCATE_BLOB_TABLES (!CONFIG_IDF_TARGET_ESP32 && !CONFIG_IDF_TARGET_ESP32C6 && !CONFIG_IDF_TARGET_ESP32C5)
 #define PP_WDEV_FUNCS_ENTRIES  196
 #define NET80211_FUNCS_MAX_ENTRIES  128
 #define PHY_FUNCS_TABLE_WORDS  166
