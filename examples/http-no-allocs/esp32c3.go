@@ -1,4 +1,4 @@
-//go:build !esp32s3 && !esp32 && !esp32c6
+//go:build !esp32s3 && !esp32 && !esp32c6 && !esp32c5
 
 package main
 
