@@ -10,10 +10,11 @@ Currently supports WiFi on the following processors:
 - [`esp32c3`](https://www.espressif.com/en/products/socs/esp32-c3) single-core 32-bit RISC-V MCU
 - [`esp32s3`](https://www.espressif.com/en/products/socs/esp32-s3) dual-core XTensa LX7 MCU. 
 - [`esp32c6`](https://www.espressif.com/en/products/socs/esp32-c6) single-core 32-bit RISC-V MCU with WiFi 6
+- [`esp32c5`](https://www.espressif.com/en/products/socs/esp32-c5) single-core 32-bit RISC-V MCU with dual band 2.4 GHz and 5 GHz WiFi 6
 
 Bluetooth Low Energy is now supported on the `esp32`, `esp32c3`, `esp32s3` and `esp32c6`. See the TinyGo [`bluetooth`](https://github.com/tinygo-org/bluetooth) package for more information.
 
-The `esp32c6` needs a TinyGo version with WiFi support for this chip in its linker script and runtime.
+The `esp32c6` and `esp32c5` need a TinyGo version with WiFi support for these chips in their linker scripts and runtimes.
 
 On the [XIAO-ESP32C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/) set GPIO3 low to turn on the RF switch. Set GPIO14 high to use an external antenna on the U.FL connector, or low for the built-in antenna.
 

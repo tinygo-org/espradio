@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [xiao-esp32c3, xiao-esp32s3, esp32-mini32, xiao-esp32c6]
+        target: [xiao-esp32c3, xiao-esp32s3, esp32-mini32, xiao-esp32c6, xiao-esp32c5]
     steps:
       - name: Checkout
         uses: actions/checkout@v7

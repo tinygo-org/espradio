@@ -29,7 +29,7 @@ patch-esp32s3:
 patch-esp32:
 	go run ./tools/patch_xtensa_literals.go blobs/libs/esp32/*.a
 
-SMOKE_TARGETS ?= xiao-esp32c3 xiao-esp32s3 esp32-mini32 xiao-esp32c6
+SMOKE_TARGETS ?= xiao-esp32c3 xiao-esp32s3 esp32-mini32 xiao-esp32c6 xiao-esp32c5
 SMOKE_JOBS ?= 1
 
 smoke-test:
