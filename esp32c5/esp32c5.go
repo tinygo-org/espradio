@@ -158,6 +158,14 @@ func espradio_hal_enable_bt_clocks_go() {
 	esp.MODEM_LPCON.SetCLK_CONF_CLK_LP_TIMER_EN(1)
 }
 
+// EnableIEEE802154Clocks follows enable_ieee802154() in esp-hal
+// esp-radio/src/radio_clocks/clocks_ll/esp32c5.rs.
+func EnableIEEE802154Clocks() {
+	espradio_hal_enable_bt_clocks_go()
+	esp.MODEM_SYSCON.CLK_CONF.SetBits(esp.MODEM_SYSCON_CLK_CONF_CLK_ZB_APB_EN |
+		esp.MODEM_SYSCON_CLK_CONF_CLK_ZBMAC_EN)
+}
+
 // espradio_hal_chip_minor_version_go reads WAFER_VERSION_MINOR, bits 3:0 of
 // EFUSE_RD_MAC_SYS2_REG (ESP-IDF soc/esp32c5/register/soc/efuse_reg.h).
 //

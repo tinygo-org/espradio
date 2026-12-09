@@ -1,5 +1,5 @@
 // This example receives every IEEE 802.15.4 frame on one channel and prints it.
-// It only runs on the ESP32-C6.
+// It runs on the ESP32-C6 and ESP32-C5.
 //
 // tinygo flash -target xiao-esp32c6 -monitor -ldflags="-X main.channel=15" ./examples/ieee802154-sniff
 package main

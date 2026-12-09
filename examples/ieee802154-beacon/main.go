@@ -1,5 +1,5 @@
 // This example sends a beacon request on each IEEE 802.15.4 channel and prints
-// the beacons that come back. It only runs on the ESP32-C6.
+// the beacons that come back. It runs on the ESP32-C6 and ESP32-C5.
 //
 // tinygo flash -target xiao-esp32c6 -monitor ./examples/ieee802154-beacon
 package main
