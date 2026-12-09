@@ -32,13 +32,13 @@ func main() {
 	time.Sleep(2 * time.Second)
 	println("hwcrypto-bench")
 
-	checkHash("sha256 abc", suite.NewHash(), "abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
-	checkHash("sha256 2 blocks", suite.NewHash(), "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+	checkHash("sha256 abc", suite.Hash[0], "abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+	checkHash("sha256 2 blocks", suite.Hash[1], "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
 		"248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")
-	checkHash("sha384 abc", s384.NewHash(), "abc",
+	checkHash("sha384 abc", s384.Hash[0], "abc",
 		"cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7")
-	crossHash("sha256", suite.NewHash, func() hash.Hash { return sha256.New() })
-	crossHash("sha384", s384.NewHash, func() hash.Hash { return sha512.New384() })
+	crossHash("sha256", suite.Hash, sha256.New())
+	crossHash("sha384", s384.Hash, sha512.New384())
 	crossAEAD(16)
 	crossAEAD(32)
 	if ok {
@@ -47,11 +47,11 @@ func main() {
 
 	rng.Read(data[:])
 	for {
-		benchAEAD("hw aesgcm", suite.NewAEAD())
+		benchAEAD("hw aesgcm", suite.AEAD[0])
 		benchAEAD("sw aesgcm", new(aesgcm.Cipher))
-		benchHash("hw sha256", suite.NewHash())
+		benchHash("hw sha256", suite.Hash[0])
 		benchHash("sw sha256", sha256.New())
-		benchHash("hw sha384", s384.NewHash())
+		benchHash("hw sha384", s384.Hash[0])
 		benchHash("sw sha384", sha512.New384())
 		println("--------")
 		time.Sleep(5 * time.Second)
@@ -72,8 +72,10 @@ func checkHash(name string, h hash.Hash, msg, want string) {
 
 // crossHash writes random chunks to two interleaved hardware hashes and one
 // software hash and calls Sum along the way, as the TLS transcript does.
-func crossHash(name string, hw func() hash.Hash, sw func() hash.Hash) {
-	a, b, s := hw(), hw(), sw()
+func crossHash(name string, hw [2]hash.Hash, s hash.Hash) {
+	a, b := hw[0], hw[1]
+	a.Reset()
+	b.Reset()
 	var buf [300]byte
 	for i := 0; i < 200; i++ {
 		n := rng.Intn(len(buf))
@@ -98,7 +100,7 @@ func crossAEAD(keyLen int) {
 	key := make([]byte, keyLen)
 	nonce := make([]byte, 12)
 	ad := make([]byte, 13)
-	hw := suite.NewAEAD()
+	hw := suite.AEAD[0]
 	var sw aesgcm.Cipher
 	for i := 0; i < 100; i++ {
 		rng.Read(key)
