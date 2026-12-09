@@ -1,10 +1,13 @@
 package netlink
 
 import (
+	"context"
+	"net"
 	"net/netip"
 	"testing"
 	"time"
 
+	"github.com/soypat/lneto/crypto/tlsauto"
 	"github.com/soypat/lneto/tcp/rto"
 	"github.com/soypat/lneto/x/xnet"
 	nl "tinygo.org/x/drivers/netlink"
@@ -148,6 +151,50 @@ func TestTCPConfigApply(t *testing.T) {
 	got := TCPConfig{PoolSize: 1, TxBufSize: 2048}.apply(def)
 	if got.PoolSize != 1 || got.QueueSize != 4 || got.TxBufSize != 2048 || got.RxBufSize != 1024 {
 		t.Errorf("partial TCPConfig: %+v", got)
+	}
+}
+
+func TestTLSDialWithoutConfig(t *testing.T) {
+	var e Esplink
+	if _, err := e.tls.DialTLS(context.Background(), nil, "example.com"); err != errNoTLSConfig {
+		t.Errorf("DialTLS without TLS config = %v; want errNoTLSConfig", err)
+	}
+}
+
+func TestTLSDialBusy(t *testing.T) {
+	var e Esplink
+	UseTLS(&e, &tlsauto.Config{}, tlsauto.ConnResources{})
+	e.tls.open = true
+	if _, err := e.tls.DialTLS(context.Background(), nil, "example.com"); err != errTLSBusy {
+		t.Errorf("DialTLS while open = %v; want errTLSBusy", err)
+	}
+}
+
+func TestTLSDialNoBuffered(t *testing.T) {
+	var e Esplink
+	UseTLS(&e, &tlsauto.Config{}, tlsauto.ConnResources{})
+	if _, err := e.tls.DialTLS(context.Background(), nil, "example.com"); err != errTLSNoBuffered {
+		t.Errorf("DialTLS over plain conn = %v; want errTLSNoBuffered", err)
+	}
+	if e.tls.open {
+		t.Error("DialTLS kept the dialer open after failing")
+	}
+}
+
+func TestTLSConnCloseReleases(t *testing.T) {
+	var e Esplink
+	UseTLS(&e, &tlsauto.Config{}, tlsauto.ConnResources{})
+	e.tls.open = true
+	c := &tlsConn{d: &e.tls}
+	c.Close()
+	if e.tls.open {
+		t.Error("Close kept the dialer open")
+	}
+	if err := c.Close(); err != nil {
+		t.Errorf("second Close = %v; want nil", err)
+	}
+	if _, err := c.Read(nil); err != net.ErrClosed {
+		t.Errorf("Read after Close = %v; want net.ErrClosed", err)
 	}
 }
 

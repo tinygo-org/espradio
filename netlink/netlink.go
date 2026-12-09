@@ -40,14 +40,23 @@ type Esplink struct {
 	link     espradio.Link
 
 	closingTimeout time.Duration
-	lastDial       *tcp.Conn
-	dialed         map[int]*tcp.Conn
+	lastDial       tcp.ConnHandle
+	dialed         map[int]tcp.ConnHandle
 
 	// Config configures the radio and its driver.
 	Config espradio.Config
 
 	// TCP overrides the TCP buffer and pool sizes. Zero fields keep the defaults.
 	TCP TCPConfig
+
+	// TLS overrides the sizes of the TCP pool of TLS sockets, used after UseTLS.
+	// RxBufSize must hold a whole TLS record, RFC 8446 5.1.
+	TLS TCPConfig
+
+	// TLSHandshakeTimeout bounds the TLS handshake. Zero means no timeout.
+	TLSHandshakeTimeout time.Duration
+
+	tls tlsDialer
 }
 
 // TCPConfig sizes the TCP connections of the stack.
@@ -119,16 +128,7 @@ func (n *Esplink) NetConnect(params *nl.ConnectParams) error {
 		MaxActiveUDPPorts: 2,
 		MaxActiveTCPPorts: 1,
 		PassivePeers:      64,
-	}, n.TCP.apply(xnet.TCPPoolConfig{
-		PoolSize:           4,
-		QueueSize:          4,
-		TxBufSize:          4096,
-		RxBufSize:          1024,
-		EstablishedTimeout: 2 * time.Second,
-		ClosingTimeout:     2 * time.Second,
-		NewBackoff:         func() lneto.BackoffStrategy { return pollBackoff },
-		NewPolicy:          newRTOTimer,
-	}))
+	}, n.TCP.apply(defaultPool(4, 1024)))
 	if err != nil {
 		if debug {
 			println("stack failed:", err)
@@ -136,6 +136,20 @@ func (n *Esplink) NetConnect(params *nl.ConnectParams) error {
 		return err
 	}
 	return n.setupDHCP()
+}
+
+// defaultPool returns the TCP pool defaults with size conns of rxBufSize receive buffer.
+func defaultPool(size uint16, rxBufSize int) xnet.TCPPoolConfig {
+	return xnet.TCPPoolConfig{
+		PoolSize:           size,
+		QueueSize:          4,
+		TxBufSize:          4096,
+		RxBufSize:          rxBufSize,
+		EstablishedTimeout: 2 * time.Second,
+		ClosingTimeout:     2 * time.Second,
+		NewBackoff:         func() lneto.BackoffStrategy { return pollBackoff },
+		NewPolicy:          newRTOTimer,
+	}
 }
 
 // newRTOTimer returns a retransmission timer so a lost segment is sent again, RFC 6298.
@@ -155,16 +169,22 @@ func (n *Esplink) startStack(nd *espradio.NetDev, cfg xnet.StackConfig, pool xne
 	cfg.HardwareAddress = hw
 	cfg.MTU = 1500
 	cfg.RandSeed = time.Now().UnixNano() | 1
-	err = n.ns.Reset(xnet.NetstackConfig{
+	nscfg := xnet.NetstackConfig{
 		StackConfig:   cfg,
 		BackoffStack:  pollBackoff,
 		TCPPoolConfig: pool,
-	})
+	}
+	if n.tls.cfg != nil {
+		nscfg.TLSDialer = &n.tls
+		nscfg.TLSPoolConfig = n.TLS.apply(defaultPool(1, 18<<10))
+	}
+	err = n.ns.Reset(nscfg)
 	if err != nil {
 		return err
 	}
 	n.closingTimeout = pool.ClosingTimeout
-	n.berkeley = *xnet.NewBerkeleyStack(n.socket)
+	n.tls.n = n
+	n.berkeley = *xnet.NewBerkeleyStack(n.socket, n.ns.DialTLS)
 	n.started = true
 	go func() {
 		err := espradio.RunStack(context.Background(), nd, &n.ns)
@@ -324,35 +344,29 @@ func (n *Esplink) Connect(sockfd int, host string, ip netip.AddrPort) error {
 		println("Connect: sockfd", sockfd, "host", host, "ip", ip.String())
 	}
 
-	// TinyGo's DialTLS passes the hostname in `host` with an invalid/zero IP,
-	// expecting the netdev to resolve it.
-	if (!ip.Addr().IsValid() || ip.Addr().IsUnspecified()) && host != "" {
-		resolved, err := n.GetHostByName(host)
-		if err != nil {
-			return err
-		}
-		ip = netip.AddrPortFrom(resolved, ip.Port())
-		if debug {
-			println("Connect: resolved", host, "to", ip.String())
-		}
-	}
-
-	n.lastDial = nil
+	n.lastDial = tcp.ConnHandle{}
 	err := n.berkeley.Connect(sockfd, host, ip)
-	if err == nil && n.lastDial != nil {
-		if n.dialed == nil {
-			n.dialed = make(map[int]*tcp.Conn)
+	dial := n.lastDial
+	n.lastDial = tcp.ConnHandle{}
+	if err != nil {
+		if dial.Conn() != nil {
+			awaitClosed(dial, n.closingTimeout)
 		}
-		n.dialed[sockfd] = n.lastDial
+		return err
 	}
-	n.lastDial = nil
-	return err
+	if dial.Conn() != nil {
+		if n.dialed == nil {
+			n.dialed = make(map[int]tcp.ConnHandle)
+		}
+		n.dialed[sockfd] = dial
+	}
+	return nil
 }
 
-// socket wraps the StackGo socket call to keep the tcp.Conn of a dial.
+// socket wraps the StackGo socket call to keep the tcp.ConnHandle of a dial.
 func (n *Esplink) socket(ctx context.Context, network string, family, sotype int, laddr, raddr net.Addr) (any, error) {
 	c, err := n.ns.StackGo().Socket(ctx, network, family, sotype, laddr, raddr)
-	if lc, ok := c.(interface{ LnetoConn() *tcp.Conn }); ok {
+	if lc, ok := c.(interface{ LnetoConn() tcp.ConnHandle }); ok {
 		n.lastDial = lc.LnetoConn()
 	}
 	return c, err
@@ -400,10 +414,10 @@ func (n *Esplink) Close(sockfd int) error {
 		println("Close: sockfd", sockfd)
 	}
 
-	conn := n.dialed[sockfd]
+	conn, ok := n.dialed[sockfd]
 	delete(n.dialed, sockfd)
 	err := n.berkeley.Close(sockfd)
-	if conn != nil {
+	if ok {
 		awaitClosed(conn, n.closingTimeout)
 	}
 	return err
@@ -411,11 +425,13 @@ func (n *Esplink) Close(sockfd int) error {
 
 // awaitClosed waits for the close handshake of conn and aborts it after timeout.
 // A dialed lneto conn has no close timeout and holds its port until it closes.
-func awaitClosed(conn *tcp.Conn, timeout time.Duration) {
+func awaitClosed(conn tcp.ConnHandle, timeout time.Duration) {
 	deadline := time.Now().Add(timeout)
 	for !conn.State().IsClosed() {
 		if time.Now().After(deadline) {
-			conn.Abort()
+			if conn.IsValid() {
+				conn.Conn().Abort()
+			}
 			return
 		}
 		time.Sleep(pollTime)
