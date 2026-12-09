@@ -271,7 +271,7 @@ tinygo flash -target xiao-esp32c3 -ldflags="-X main.ssid=yourssid -X main.passwo
 
 ### ieee802154-sniff
 
-Receives every IEEE 802.15.4 frame on one channel and prints it in hex. Set `channel` to 11 through 26. This only works on the ESP32-C6.
+Receives every IEEE 802.15.4 frame on one channel and prints it in hex. Set `channel` to 11 through 26. This works on the ESP32-C6 and ESP32-C5.
 
 ```
 tinygo flash -target xiao-esp32c6 -ldflags="-X main.channel=15" -monitor ./examples/ieee802154-sniff
@@ -279,7 +279,7 @@ tinygo flash -target xiao-esp32c6 -ldflags="-X main.channel=15" -monitor ./examp
 
 ### ieee802154-beacon
 
-Sends an IEEE 802.15.4 beacon request on each channel and prints the beacons that come back, for example from a Zigbee coordinator. This only works on the ESP32-C6.
+Sends an IEEE 802.15.4 beacon request on each channel and prints the beacons that come back, for example from a Zigbee coordinator. This works on the ESP32-C6 and ESP32-C5.
 
 ```
 tinygo flash -target xiao-esp32c6 -monitor ./examples/ieee802154-beacon
