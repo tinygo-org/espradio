@@ -2,15 +2,19 @@
 
 package hwcrypto
 
-import "github.com/soypat/lneto/crypto/tlsauto"
+import (
+	"hash"
+
+	"github.com/soypat/lneto/crypto/tlsauto"
+)
 
 // TLSAES128GCMSHA256 returns the TLS_AES_128_GCM_SHA256 suite, RFC 8446 B.4.
 func TLSAES128GCMSHA256() tlsauto.Suite {
 	return tlsauto.Suite{
-		ID:      0x1301,
-		KeyLen:  16,
-		NewAEAD: func() tlsauto.AEADCipher { return new(AESGCM) },
-		NewHash: newSHA256,
+		ID:     0x1301,
+		KeyLen: 16,
+		AEAD:   [2]tlsauto.AEADCipher{new(AESGCM), new(AESGCM)},
+		Hash:   [2]hash.Hash{newSHA256(), newSHA256()},
 	}
 }
 
@@ -18,9 +22,9 @@ func TLSAES128GCMSHA256() tlsauto.Suite {
 // SHA-384 runs in software on the ESP32, ESP32-C3 and ESP32-C6.
 func TLSAES256GCMSHA384() tlsauto.Suite {
 	return tlsauto.Suite{
-		ID:      0x1302,
-		KeyLen:  32,
-		NewAEAD: func() tlsauto.AEADCipher { return new(AESGCM) },
-		NewHash: newSHA384,
+		ID:     0x1302,
+		KeyLen: 32,
+		AEAD:   [2]tlsauto.AEADCipher{new(AESGCM), new(AESGCM)},
+		Hash:   [2]hash.Hash{newSHA384(), newSHA384()},
 	}
 }
