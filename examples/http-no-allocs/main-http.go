@@ -159,7 +159,7 @@ func main() {
 
 	listenAddr := netip.AddrPortFrom(addr, listenPort)
 	var listener tcp.Listener
-	err = listener.Reset(listenPort, tcpPool)
+	err = listener.Reset(listenPort, tcpPool, lstack.ListenerISS())
 	if err != nil {
 		failure("listener reset: " + err.Error())
 	}
