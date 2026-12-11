@@ -57,6 +57,7 @@ func bleInit() error {
 	if res != 0 {
 		return errors.New("espradio: BLE init failed")
 	}
+	bleInited = true
 
 	// Enable hardware interrupts for BT
 	C.espradio_bt_enable_hw_interrupts()
