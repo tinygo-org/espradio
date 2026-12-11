@@ -8,6 +8,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/soypat/lcrypto/x25519"
+	"github.com/soypat/lcrypto/x25519mlkem768"
 	"github.com/soypat/lneto/crypto/tlsauto"
 	"github.com/soypat/lneto/tcp"
 )
@@ -37,10 +39,32 @@ type tlsDialer struct {
 
 // UseTLS makes crypto/tls.Dial and https requests on n use tlsauto with cfg and res, which fail without it.
 // SendServerName and ExpectName are set to the dialed host. One TLS connection can be open at a time.
+// With no res.KeyExchanges it offers X25519MLKEM768 and then X25519. P256 is deprecated and not offered.
 func UseTLS(n *Esplink, cfg *tlsauto.Config, res tlsauto.ConnResources) {
+	if len(res.KeyExchanges) == 0 {
+		res.KeyExchanges = DefaultKeyExchanges()
+	}
 	n.tls.n = n
 	n.tls.cfg = cfg
 	n.tls.res = res
+}
+
+// DefaultKeyExchanges returns the post-quantum hybrid X25519MLKEM768 of draft-ietf-tls-ecdhe-mlkem,
+// then X25519 for servers without it.
+func DefaultKeyExchanges() []tlsauto.KeyExchange {
+	return []tlsauto.KeyExchange{{
+		ID:             x25519mlkem768.GroupID,
+		ClientShareLen: x25519mlkem768.ClientShareSize,
+		ServerShareLen: x25519mlkem768.ServerShareSize,
+		SharedLen:      x25519mlkem768.SharedSize,
+		Exchanger:      new(x25519mlkem768.Exchanger),
+	}, {
+		ID:             x25519.GroupID,
+		ClientShareLen: x25519.ShareSize,
+		ServerShareLen: x25519.ShareSize,
+		SharedLen:      x25519.SharedSize,
+		Exchanger:      new(x25519.Exchanger),
+	}}
 }
 
 // DialTLS runs a client handshake over conn as host.

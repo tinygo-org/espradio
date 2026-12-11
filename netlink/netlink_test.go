@@ -210,3 +210,17 @@ func TestNewRTOTimer(t *testing.T) {
 		t.Error("newRTOTimer returned the same timer twice, but each conn needs its own")
 	}
 }
+
+func TestUseTLSDefaultKeyExchanges(t *testing.T) {
+	var e Esplink
+	UseTLS(&e, &tlsauto.Config{}, tlsauto.ConnResources{})
+	ke := e.tls.res.KeyExchanges
+	if len(ke) != 2 || ke[0].ID != 0x11EC || ke[1].ID != 0x001D {
+		t.Fatalf("default key exchanges = %+v; want X25519MLKEM768 then X25519", ke)
+	}
+	for _, k := range ke {
+		if k.ID == 0x0017 {
+			t.Error("P256 is offered by default")
+		}
+	}
+}
