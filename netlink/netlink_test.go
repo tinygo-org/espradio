@@ -1,10 +1,13 @@
 package netlink
 
 import (
+	"context"
+	"net"
 	"net/netip"
 	"testing"
 	"time"
 
+	"github.com/soypat/lneto/crypto/tlsauto"
 	"github.com/soypat/lneto/tcp/rto"
 	"github.com/soypat/lneto/x/xnet"
 	nl "tinygo.org/x/drivers/netlink"
@@ -151,6 +154,50 @@ func TestTCPConfigApply(t *testing.T) {
 	}
 }
 
+func TestTLSDialWithoutConfig(t *testing.T) {
+	var e Esplink
+	if _, err := e.tls.DialTLS(context.Background(), nil, "example.com"); err != errNoTLSConfig {
+		t.Errorf("DialTLS without TLS config = %v; want errNoTLSConfig", err)
+	}
+}
+
+func TestTLSDialBusy(t *testing.T) {
+	var e Esplink
+	UseTLS(&e, &tlsauto.Config{}, tlsauto.ConnResources{})
+	e.tls.open = true
+	if _, err := e.tls.DialTLS(context.Background(), nil, "example.com"); err != errTLSBusy {
+		t.Errorf("DialTLS while open = %v; want errTLSBusy", err)
+	}
+}
+
+func TestTLSDialNoBuffered(t *testing.T) {
+	var e Esplink
+	UseTLS(&e, &tlsauto.Config{}, tlsauto.ConnResources{})
+	if _, err := e.tls.DialTLS(context.Background(), nil, "example.com"); err != errTLSNoBuffered {
+		t.Errorf("DialTLS over plain conn = %v; want errTLSNoBuffered", err)
+	}
+	if e.tls.open {
+		t.Error("DialTLS kept the dialer open after failing")
+	}
+}
+
+func TestTLSConnCloseReleases(t *testing.T) {
+	var e Esplink
+	UseTLS(&e, &tlsauto.Config{}, tlsauto.ConnResources{})
+	e.tls.open = true
+	c := &tlsConn{d: &e.tls}
+	c.Close()
+	if e.tls.open {
+		t.Error("Close kept the dialer open")
+	}
+	if err := c.Close(); err != nil {
+		t.Errorf("second Close = %v; want nil", err)
+	}
+	if _, err := c.Read(nil); err != net.ErrClosed {
+		t.Errorf("Read after Close = %v; want net.ErrClosed", err)
+	}
+}
+
 func TestNewRTOTimer(t *testing.T) {
 	a, ok := newRTOTimer().(*rto.Timer)
 	if !ok {
@@ -161,5 +208,19 @@ func TestNewRTOTimer(t *testing.T) {
 	}
 	if b, _ := newRTOTimer().(*rto.Timer); b == a {
 		t.Error("newRTOTimer returned the same timer twice, but each conn needs its own")
+	}
+}
+
+func TestUseTLSDefaultKeyExchanges(t *testing.T) {
+	var e Esplink
+	UseTLS(&e, &tlsauto.Config{}, tlsauto.ConnResources{})
+	ke := e.tls.res.KeyExchanges
+	if len(ke) != 2 || ke[0].ID != 0x11EC || ke[1].ID != 0x001D {
+		t.Fatalf("default key exchanges = %+v; want X25519MLKEM768 then X25519", ke)
+	}
+	for _, k := range ke {
+		if k.ID == 0x0017 {
+			t.Error("P256 is offered by default")
+		}
 	}
 }
