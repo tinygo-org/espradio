@@ -17,7 +17,6 @@ import (
 	"github.com/soypat/lcrypto"
 	"github.com/soypat/lcrypto/aesgcm"
 	"github.com/soypat/lcrypto/sha256"
-	"github.com/soypat/lcrypto/x25519"
 	"github.com/soypat/lcrypto/x509"
 	"github.com/soypat/lneto/crypto/tlsauto"
 	"tinygo.org/x/drivers/netdev"
@@ -77,13 +76,6 @@ func main() {
 			KeyLen: 16,
 			AEAD:   [2]tlsauto.AEADCipher{new(aesgcm.Cipher), new(aesgcm.Cipher)},
 			Hash:   [2]hash.Hash{sha256.New(), sha256.New()},
-		}},
-		KeyExchanges: []tlsauto.KeyExchange{{
-			ID:             x25519.GroupID,
-			ClientShareLen: x25519.ShareSize,
-			ServerShareLen: x25519.ShareSize,
-			SharedLen:      x25519.SharedSize,
-			Exchanger:      new(x25519.Exchanger),
 		}},
 		HandshakeBuf: handshakeBuf[:],
 	})
