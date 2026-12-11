@@ -11,6 +11,7 @@ import (
 	"github.com/soypat/lneto/dhcp/dhcpv4"
 	"github.com/soypat/lneto/dns"
 	"github.com/soypat/lneto/tcp"
+	"github.com/soypat/lneto/tcp/rto"
 	"github.com/soypat/lneto/x/xnet"
 
 	nl "tinygo.org/x/drivers/netlink"
@@ -126,6 +127,7 @@ func (n *Esplink) NetConnect(params *nl.ConnectParams) error {
 		EstablishedTimeout: 2 * time.Second,
 		ClosingTimeout:     2 * time.Second,
 		NewBackoff:         func() lneto.BackoffStrategy { return pollBackoff },
+		NewPolicy:          newRTOTimer,
 	}))
 	if err != nil {
 		if debug {
@@ -134,6 +136,14 @@ func (n *Esplink) NetConnect(params *nl.ConnectParams) error {
 		return err
 	}
 	return n.setupDHCP()
+}
+
+// newRTOTimer returns a retransmission timer so a lost segment is sent again, RFC 6298.
+// Without a policy lneto only retransmits after 3 duplicate ACKs.
+func newRTOTimer() tcp.Policy {
+	var t rto.Timer
+	t.Configure(func() int64 { return time.Now().UnixNano() })
+	return &t
 }
 
 // startStack configures the lneto stack on nd and starts running it.

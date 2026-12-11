@@ -3,7 +3,9 @@ package netlink
 import (
 	"net/netip"
 	"testing"
+	"time"
 
+	"github.com/soypat/lneto/tcp/rto"
 	"github.com/soypat/lneto/x/xnet"
 	nl "tinygo.org/x/drivers/netlink"
 	"tinygo.org/x/espradio"
@@ -146,5 +148,18 @@ func TestTCPConfigApply(t *testing.T) {
 	got := TCPConfig{PoolSize: 1, TxBufSize: 2048}.apply(def)
 	if got.PoolSize != 1 || got.QueueSize != 4 || got.TxBufSize != 2048 || got.RxBufSize != 1024 {
 		t.Errorf("partial TCPConfig: %+v", got)
+	}
+}
+
+func TestNewRTOTimer(t *testing.T) {
+	a, ok := newRTOTimer().(*rto.Timer)
+	if !ok {
+		t.Fatalf("newRTOTimer returned %T; want *rto.Timer", newRTOTimer())
+	}
+	if got := a.CurrentRTO(); got != time.Second {
+		t.Errorf("CurrentRTO = %v; want 1s, the initial RTO of a configured timer", got)
+	}
+	if b, _ := newRTOTimer().(*rto.Timer); b == a {
+		t.Error("newRTOTimer returned the same timer twice, but each conn needs its own")
 	}
 }
