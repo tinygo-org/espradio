@@ -1,4 +1,4 @@
-//go:build esp32c3 || esp32s3 || esp32c6
+//go:build esp32c3 || esp32s3 || esp32c6 || esp32c5
 
 package hwcrypto
 
@@ -97,6 +97,9 @@ func (d *digest) blocks(p []byte) {
 	enable()
 	for esp.SHA.BUSY.Get() != 0 {
 	}
+	// Set the mode first, as ESP-IDF components/mbedtls/port/sha/core/sha256.c does.
+	// The ESP32-C5 gives wrong hashes otherwise.
+	esp.SHA.MODE.Set(d.mode)
 	if d.started {
 		for i := 0; i < d.stateLen; i++ {
 			shaH[i].Set(d.state[i])
@@ -107,7 +110,6 @@ func (d *digest) blocks(p []byte) {
 		for i := 0; i < words; i++ {
 			shaM[i].Set(le32(p[i*4:]))
 		}
-		esp.SHA.MODE.Set(d.mode)
 		if d.started {
 			esp.SHA.CONTINUE.Set(1)
 		} else {
