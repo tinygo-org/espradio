@@ -4,6 +4,8 @@
 
 [TinyGo](https://tinygo.org/) package for wireless communication on [Espressif](https://www.espressif.com/) ESP32xx microcontrollers.
 
+![wifi logo](./images/wifi.svg)
+
 Currently supports WiFi on the following processors:
 
 - [`esp32`](https://www.espressif.com/en/products/socs/esp32) dual-core XTensa LX6 MCU. 
@@ -12,13 +14,17 @@ Currently supports WiFi on the following processors:
 - [`esp32c6`](https://www.espressif.com/en/products/socs/esp32-c6) single-core 32-bit RISC-V MCU with WiFi 6
 - [`esp32c5`](https://www.espressif.com/en/products/socs/esp32-c5) single-core 32-bit RISC-V MCU with dual band 2.4 GHz and 5 GHz WiFi 6
 
-Bluetooth Low Energy is now supported on the `esp32`, `esp32c3`, `esp32s3`, `esp32c6` and `esp32c5`. See the TinyGo [`bluetooth`](https://github.com/tinygo-org/bluetooth) package for more information.
+![bluetooth logo](./images/bluetooth.svg)
 
-The `esp32c6` and `esp32c5` need a TinyGo version with WiFi support for these chips in their linker scripts and runtimes.
+Bluetooth Low Energy is also supported on the `esp32`, `esp32c3`, `esp32s3`, `esp32c6` and `esp32c5`.
 
-On the [XIAO-ESP32C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/) set GPIO3 low to turn on the RF switch. Set GPIO14 high to use an external antenna on the U.FL connector, or low for the built-in antenna.
+See the TinyGo [`bluetooth`](https://github.com/tinygo-org/bluetooth) package for more information.
 
-On the `esp32` the Bluetooth controller needs 64 KB of RAM at a fixed address. TinyGo keeps this memory free only for a program that uses Bluetooth, thus a WiFi program has the full heap.
+![thread logo](./images/thread.svg) ![zigbee logo](./images/zigbee.svg)
+
+IEEE 802.15.4 networking, such as Thread or Zigbee, are supported on the `esp32c6` and `esp32c5` processors.
+
+See the TinyGo [`wireless`](https://github.com/tinygo-org/wireless) package for more information.
 
 ## Features
 
@@ -34,6 +40,8 @@ On the `esp32` the Bluetooth controller needs 64 KB of RAM at a fixed address. T
 - QEMU target for running unit tests without hardware
 - Heapless HTTP/1.1 server that allocates nothing per request (uses [`httphi`](https://github.com/soypat/lneto/tree/main/http/httphi)). See the [http-hello](./examples/README.md#http-hello) and [webserver](./examples/README.md#webserver) examples.
 - `net/http` availability for compatibility with other projects. We strongly recommend using `httphi` instead of `net/http` for long running programs. See [examples README](./examples/README.md#http-stdlib).
+- TLS 1.3 encryption with post-quantum hybrid X25519MLKEM768 key exchange
+- AES, AES-GCM and SHA hardware acceleration
 
 ## Getting started with HTTP `hello` example
 We can start a basic HTTP webserver on the [Seeed Studio XIAO-ESP32C3](https://www.seeedstudio.com/Seeed-XIAO-ESP32C3-p-5431.html) using espradio along with the lightweight [`httphi`](https://github.com/soypat/lneto/tree/main/http/httphi) library using the code below. See [the example for all the code](./examples/http-hello/main.go):
@@ -163,3 +171,11 @@ tinygo flash -target=xiao-esp32c3 -tags=noslog ./examples/mqtt
 ```sh
 tinygo flash -target=xiao-esp32c3 -tags=netlinkdebug,pcapdebug ./examples/webserver
 ```
+
+## Additional Notes
+
+The `esp32c6` and `esp32c5` need a TinyGo version with WiFi support for these chips in their linker scripts and runtimes.
+
+On the [XIAO-ESP32C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/) set GPIO3 low to turn on the RF switch. Set GPIO14 high to use an external antenna on the U.FL connector, or low for the built-in antenna.
+
+On the `esp32` the Bluetooth controller needs 64 KB of RAM at a fixed address. TinyGo keeps this memory free only for a program that uses Bluetooth, thus a WiFi program has the full heap.
