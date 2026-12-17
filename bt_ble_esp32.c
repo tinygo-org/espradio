@@ -132,20 +132,6 @@ void espradio_bt_chip_service_isrs(void) {
     espradio_bt_unmask();
 }
 
-/* BR/EDR symbols that are not in the ESP32 ROM.
- *
- * The blob holds ROM patch trampolines such as lc_lmp_rsp_to_ind_handler_hack
- * that refer to these. ESP-IDF esp32.rom.ld does not give an address for them.
- * BLE only never dispatches BR/EDR link control, ACL or page scan, so the
- * bodies stay empty. Remove these if BR/EDR support is added. */
-void lc_lmp_rsp_to_ind_handler(void) {}
-void ld_acl_afh_apply(void) {}
-void ld_acl_afh_switch_off_cbk(void) {}
-void ld_acl_afh_switch_on_cbk(void) {}
-void ld_page_em_init(void) {}
-void ld_page_frm_cbk(void) {}
-void ld_sco_resched_cbk(void) {}
-
 /* Diagnostics */
 
 /* PRO CPU interrupt matrix map registers. Source N is at base + 4*N.

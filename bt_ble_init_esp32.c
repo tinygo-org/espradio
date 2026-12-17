@@ -71,6 +71,7 @@ extern uint32_t _data_end_btdm;
 extern uint32_t _data_start_btdm_rom;
 
 #define ESP_BT_MODE_BLE    1
+#define ESP_BT_MODE_BTDM   3
 
 /* No HCI UART, the controller is not on the APP CPU. See ESP-IDF bt.c
  * btdm_config_mask_load. */
@@ -161,8 +162,11 @@ int espradio_bt_chip_controller_bringup(void) {
      * correct except for hli. Level 4 interrupts need the ESP-IDF high level
      * assembly, which espradio does not have. */
     esp_bt_controller_config_t cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
-    cfg.mode = ESP_BT_MODE_BLE;
+    cfg.mode = ESP_BT_MODE_BTDM;
     cfg.hli = false;
+    cfg.bt_max_acl_conn = 2;
+    cfg.bt_max_sync_conn = 0;
+    cfg.enc_key_sz_min = 7;
 
     int res = btdm_controller_init(BT_CFG_MASK_ESP32, &cfg);
     if (res != 0) {
@@ -178,7 +182,7 @@ int espradio_bt_chip_controller_bringup(void) {
     sdk_config_set_bt_pll_track_enable(true);
     btdm_rf_bb_init_phase2();
 
-    res = btdm_controller_enable(ESP_BT_MODE_BLE);
+    res = btdm_controller_enable(ESP_BT_MODE_BTDM);
     if (res != 0) {
         BLE_DBG("  btdm_controller_enable FAILED: %d\n", res);
         return -2;
