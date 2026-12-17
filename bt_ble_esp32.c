@@ -75,11 +75,6 @@ uint32_t espradio_bt_cpu_ticks_per_us(void) { return 240u; }
 
 /* Deferred interrupt servicing */
 
-/* One writer in the interrupt context and one reader on the scheduler
- * goroutine. A lost race costs one more pass, thus volatile is sufficient. */
-static volatile uint32_t s_isr_pending_5;
-static volatile uint32_t s_isr_pending_8;
-
 /* The blob asks for the software interrupt through the OSI table. There is no
  * hardware line behind it, so the tick runs the handler instead. */
 static volatile uint32_t s_isr_pending_7;
@@ -90,43 +85,66 @@ void espradio_bt_sw_intr_raise(void) { s_isr_pending_7 = 1; }
 static volatile uint32_t s_isr_fired_5, s_isr_fired_8;
 static volatile uint32_t s_isr_served_5, s_isr_served_8, s_isr_served_7;
 
-extern void espradio_bt_ints_off(uint32_t mask);
 extern void espradio_bt_unmask(void);
 
-/* The Go interrupt handlers in radio_esp32.go call these. They must not call
- * the blob, because they run on the goroutine that was interrupted and the
- * windowed call chains of the blob overflow that stack. */
+/* The Go interrupt handlers in radio_esp32.go call these. The blob ISRs run in
+ * the interrupt as in ESP-IDF, since BR/EDR needs a short interrupt latency. */
+volatile uint32_t espradio_bt_hw_isr;
+
 void espradio_bt_isr_latch_5(void) {
     s_isr_fired_5++;
-    s_isr_pending_5 = 1;
-    espradio_bt_ints_off(1u << BT_CPU_INT_5);
+    espradio_bt_hw_isr = 1;
+    if (espradio_bt_run_isr(5)) {
+        s_isr_served_5++;
+    }
+    espradio_bt_hw_isr = 0;
 }
 
 void espradio_bt_isr_latch_8(void) {
     s_isr_fired_8++;
-    s_isr_pending_8 = 1;
-    espradio_bt_ints_off(1u << BT_CPU_INT_8);
+    espradio_bt_hw_isr = 1;
+    if (espradio_bt_run_isr(8)) {
+        s_isr_served_8++;
+    }
+    espradio_bt_hw_isr = 0;
 }
 
-/* Run the latched ISRs on the scheduler goroutine stack. The unmask must be
+/* The interrupt handler kicks the scheduler, so in the interrupt this does nothing. */
+extern void espradio_task_yield_go(void);
+void bt_task_yield_from_isr(void) {
+    if (!espradio_bt_hw_isr) {
+        espradio_task_yield_go();
+    }
+}
+
+/* Only the controller task runs the kernel, as in ESP-IDF where
+ * btdm_controller_task calls rw_schedule. ke_event_env has the pending events. */
+extern void *g_rw_schd_queue;
+extern void r_ke_event_schedule(void);
+extern void r_rwip_schedule(void);
+extern volatile uint32_t ke_event_env;
+
+int espradio_bt_task_wait_hook(void *queue) {
+    if (queue != g_rw_schd_queue || ke_event_env == 0) {
+        return 0;
+    }
+    r_ke_event_schedule();
+    r_rwip_schedule();
+    return 1;
+}
+
+/* Run the software interrupt on the scheduler goroutine stack. The unmask must be
  * explicit, because schedOnce() restores the INTENABLE value from the pass start. */
 void espradio_bt_chip_service_isrs(void) {
     if (s_isr_pending_7) {
         s_isr_pending_7 = 0;
-        if (espradio_bt_run_isr(7)) {
+        /* Mask the level 1 BT interrupts, so the ISRs do not nest. */
+        uint32_t ps;
+        __asm__ volatile("rsil %0, 1" : "=r"(ps) :: "memory");
+        int r = espradio_bt_run_isr(7);
+        __asm__ volatile("wsr %0, ps; rsync" :: "r"(ps) : "memory");
+        if (r) {
             s_isr_served_7++;
-        }
-    }
-    if (s_isr_pending_8) {
-        s_isr_pending_8 = 0;
-        if (espradio_bt_run_isr(8)) {
-            s_isr_served_8++;
-        }
-    }
-    if (s_isr_pending_5) {
-        s_isr_pending_5 = 0;
-        if (espradio_bt_run_isr(5)) {
-            s_isr_served_5++;
         }
     }
     espradio_bt_unmask();

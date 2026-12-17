@@ -115,9 +115,11 @@ static void bt_coex_schm_status_bit_set_u32(uint32_t type, uint32_t status) {
  * not reset. See ESP-IDF bt.c patch_apply. */
 extern void config_btdm_funcs_reset(void);
 extern void config_ble_funcs_reset(void);
+extern void config_bt_funcs_reset(void);
 
 static void bt_patch_apply(void) {
     config_btdm_funcs_reset();
+    config_bt_funcs_reset();
     config_ble_funcs_reset();
 }
 
@@ -194,7 +196,7 @@ static const bt_osi_funcs_esp32_t s_bt_osi_funcs_esp32 = {
     .interrupt_disable        = bt_interrupt_disable,
     .interrupt_restore        = bt_interrupt_restore,
     .task_yield               = espradio_task_yield_go,
-    .task_yield_from_isr      = espradio_task_yield_go,
+    .task_yield_from_isr      = bt_task_yield_from_isr,
     .semphr_create            = espradio_semphr_create,
     .semphr_delete            = espradio_semphr_delete,
     .semphr_take_from_isr     = bt_semphr_take_from_isr,
