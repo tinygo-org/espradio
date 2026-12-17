@@ -441,7 +441,12 @@ extern void r_ke_event_schedule(void);
  * happens inside it. That is why BT_TICK_KE_TASK stays off: driving
  * ke_task_schedule from the tick as well only runs message dispatch a second
  * time. */
+#ifdef CONFIG_IDF_TARGET_ESP32
+/* The controller task runs the kernel, see espradio_bt_task_wait_hook. */
+static int s_sched_tick_mask = 0;
+#else
 static int s_sched_tick_mask = BT_TICK_KE_PUMP | BT_TICK_RWIP_SCHEDULE;
+#endif
 
 void espradio_bt_set_sched_tick_mask(int mask) {
     s_sched_tick_mask = mask;
@@ -463,7 +468,9 @@ static void bt_pump_hci(void) {
     for (int i = 0; i < 4 && !s_vhci_send_available; i++) {
         bt_isr_wake_task();
         espradio_task_yield_go();
+#ifndef CONFIG_IDF_TARGET_ESP32
         r_ke_event_schedule();
+#endif
     }
 }
 
@@ -579,6 +586,7 @@ static void bt_assert(void) {
  * in a header that this file includes. The table uses the static primitives
  * above, which is why it is a header and not a separate translation unit. */
 #ifdef CONFIG_IDF_TARGET_ESP32
+extern void bt_task_yield_from_isr(void);
 #include "bt_ble_osi_esp32.h"
 #else
 #include "bt_ble_osi_esp32c3_s3.h"

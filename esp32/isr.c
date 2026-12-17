@@ -202,9 +202,9 @@ void espradio_bt_unmask(void) {
 /* Route the BT sources to their CPU interrupts. See ESP32 TRM v5.3
  * section 4.3 for the interrupt matrix. */
 void espradio_bt_enable_hw_interrupts(void) {
-    intr_matrix_set(0, ETS_BT_BB_INTR_SOURCE, BT_CPU_INT_5);
+    intr_matrix_set(0, ETS_BT_BB_INTR_SOURCE, BT_CPU_INT_8);
     intr_matrix_set(0, ETS_RWBT_INTR_SOURCE,  BT_CPU_INT_5);
-    intr_matrix_set(0, ETS_RWBLE_INTR_SOURCE, BT_CPU_INT_8);
+    intr_matrix_set(0, ETS_RWBLE_INTR_SOURCE, BT_CPU_INT_5);
     espradio_bt_unmask();
     __asm__ volatile ("memw" ::: "memory");
 }

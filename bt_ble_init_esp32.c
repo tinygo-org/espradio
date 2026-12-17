@@ -127,7 +127,7 @@ void espradio_bt_chip_clocks_up(void) {
 }
 
 /* Copy the controller .data image from ROM and clear the areas that the
- * hardware uses. BLE only, thus the BR/EDR area stays untouched.
+ * hardware uses.
  * See ESP-IDF bt.c btdm_controller_mem_init. */
 static void btdm_controller_mem_init(void) {
     size_t len = (size_t)((uint8_t *)&_data_end_btdm - (uint8_t *)&_data_start_btdm);
@@ -139,6 +139,8 @@ static void btdm_controller_mem_init(void) {
            SOC_MEM_BT_EM_BLE_END - SOC_MEM_BT_EM_BLE_START);
     memset((void *)SOC_MEM_BT_EM_BTDM1_START, 0,
            SOC_MEM_BT_EM_BTDM1_END - SOC_MEM_BT_EM_BTDM1_START);
+    memset((void *)SOC_MEM_BT_EM_BREDR_START, 0,
+           SOC_MEM_BT_EM_BREDR_NO_SYNC_END - SOC_MEM_BT_EM_BREDR_START);
     memset((void *)SOC_MEM_BT_BSS_START, 0,
            SOC_MEM_BT_BSS_END - SOC_MEM_BT_BSS_START);
     memset((void *)SOC_MEM_BT_MISC_START, 0,

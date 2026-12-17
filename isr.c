@@ -217,10 +217,17 @@ int32_t espradio_queue_send_from_isr(void *queue, void *item, void *hptw) {
     if (hptw) {
         *(uint32_t *)hptw = 1;
     }
+#ifdef __XTENSA__
+    uint32_t ps;
+    __asm__ volatile("rsil %0, 3" : "=r"(ps) :: "memory");
+#endif
     uint32_t head = s_isr_ring_head;
     uint32_t next = (head + 1u) % ESPRADIO_ISR_RING_SIZE;
     if (next == s_isr_ring_tail) {
         s_isr_ring_drops++;
+#ifdef __XTENSA__
+        __asm__ volatile("wsr %0, ps; rsync" :: "r"(ps) : "memory");
+#endif
         return 0;
     }
     s_isr_ring_queue[head] = queue;
@@ -231,6 +238,9 @@ int32_t espradio_queue_send_from_isr(void *queue, void *item, void *hptw) {
     }
     ESPRADIO_MEMORY_BARRIER();
     s_isr_ring_head = next;
+#ifdef __XTENSA__
+    __asm__ volatile("wsr %0, ps; rsync" :: "r"(ps) : "memory");
+#endif
     return 1;
 }
 

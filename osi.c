@@ -343,6 +343,8 @@ static int32_t espradio_queue_send_to_front(void *queue, void *item, uint32_t bl
     return espradio_queue_send(queue, item, block_time_tick);
 }
 
+__attribute__((weak)) int espradio_bt_task_wait_hook(void *queue) { (void)queue; return 0; }
+
 int32_t espradio_queue_recv(void *queue, void *item, uint32_t block_time_tick) {
     espradio_queue_t *q = queue_resolve(queue);
     if (!q || !item) return 0;
@@ -375,6 +377,7 @@ int32_t espradio_queue_recv(void *queue, void *item, uint32_t block_time_tick) {
             espradio_task_yield_go(); /* yield on failed non-blocking recv (prevents BT task starvation) */
             return 0;
         }
+        espradio_bt_task_wait_hook(queue);
         if (!forever && espradio_time_us_now() >= deadline) return 0;
         espradio_task_yield_go();
     }
