@@ -179,8 +179,9 @@ void espradio_wifi_unmask(void) {
 /* These must agree with radio_esp32.go and bt_ble_esp32.c. */
 #define BT_CPU_INT_5  13u  /* RWBT + BT_BB sources */
 #define BT_CPU_INT_8  17u  /* RWBLE source */
+#define BT_CPU_INT_SW 7u   /* software interrupt of the blob */
 
-#define BT_CPU_INT_MASK ((1u << BT_CPU_INT_5) | (1u << BT_CPU_INT_8))
+#define BT_CPU_INT_MASK ((1u << BT_CPU_INT_5) | (1u << BT_CPU_INT_8) | (1u << BT_CPU_INT_SW))
 
 /* Mask the given CPU interrupts. espradio_ints_off() changes only the WiFi
  * bit on this chip, thus the BT lines need their own function. */

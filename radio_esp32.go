@@ -103,6 +103,7 @@ func wifiISRHandler(interrupt.Interrupt) {
 const (
 	btCPUInt5 = 13 // RWBT + BT_BB → CPU interrupt 13
 	btCPUInt8 = 17 // RWBLE → CPU interrupt 17
+	btCPUInt7 = 7  // software interrupt of the blob, level 1
 )
 
 func setupBTInterrupts() {
@@ -110,6 +111,13 @@ func setupBTInterrupts() {
 	intr5.Enable()
 	intr8 := interrupt.New(btCPUInt8, btISR8Handler)
 	intr8.Enable()
+	intr7 := interrupt.New(btCPUInt7, btISR7Handler)
+	intr7.Enable()
+}
+
+func btISR7Handler(interrupt.Interrupt) {
+	C.espradio_bt_isr_7()
+	kickSched()
 }
 
 // These handlers must not run the blob ISR, because TinyGo dispatches the
