@@ -124,16 +124,10 @@ void espradio_rom_hooks_init(void) {
     ets_install_lock(ets_intr_lock, ets_intr_unlock);
 }
 
-/* Disable ALL watchdog timers so that if the CPU hangs or faults, we get
- * an exception vector (captured in RTC STORE) instead of a Super WDT
- * full-SoC reset that clears the RTC domain.  Each WDT requires unlocking
- * its write-protect register first.
- *
- * Also disable the clock glitch detector and power glitch detector.
- * The WiFi radio TX causes EMI/power noise that trips these detectors,
- * resulting in a GLITCH_RTC_RESET (reset_reason=19) that wipes the
- * entire RTC domain.  ESP-IDF disables these during normal startup. */
-static void espradio_disable_all_wdt(void) {
+/* The WiFi radio TX causes EMI/power noise that trips the glitch and brownout
+ * detectors, resulting in a GLITCH_RTC_RESET (reset_reason=19). ESP-IDF
+ * disables these during normal startup. Watchdogs are left to the app. */
+static void espradio_disable_glitch_detectors(void) {
 #ifdef __XTENSA__
 #if !CONFIG_IDF_TARGET_ESP32
     /* These RTC_CNTL offsets are for the S3. On the ESP32 they are STORE registers. */
@@ -155,40 +149,11 @@ static void espradio_disable_all_wdt(void) {
     /* --- Brownout detector --- */
     /* RTC_CNTL_BROWN_OUT_REG = 0x600080E8, bit 30 = ENA, bit 26 = RST_ENA */
     *(volatile uint32_t *)0x600080E8 &= ~((1u << 30) | (1u << 26));  /* disable BOD + BOD reset */
-
-    /* --- Super WDT (SWD) --- */
-    /* RTC_CNTL_SWD_WPROTECT_REG = 0x600080B8, key = 0x8F1D312A */
-    /* RTC_CNTL_SWD_CONF_REG     = 0x600080B4, bit 30 = SWD_DISABLE */
-    *(volatile uint32_t *)0x600080B8 = 0x8F1D312A;          /* unlock */
-    *(volatile uint32_t *)0x600080B4 |= (1u << 30);         /* SWD_DISABLE=1 */
-    *(volatile uint32_t *)0x600080B8 = 0;                   /* re-lock */
-
-    /* --- RTC WDT --- */
-    /* RTC_CNTL_WDTWPROTECT_REG = 0x600080B0, key = 0x50D83AA1 */
-    /* RTC_CNTL_WDTCONFIG0_REG  = 0x60008098, bit 31 = WDT_EN */
-    *(volatile uint32_t *)0x600080B0 = 0x50D83AA1;          /* unlock */
-    *(volatile uint32_t *)0x60008098 &= ~(1u << 31);        /* WDT_EN=0 */
-    *(volatile uint32_t *)0x600080B0 = 0;                   /* re-lock */
 #endif
-
-    /* --- Timer Group 0 and 1 MWDT --- */
-    /* TIMG_WDTWPROTECT_REG = base + 0x64, key = 0x50D83AA1 */
-    /* TIMG_WDTCONFIG0_REG  = base + 0x48, bit 31 = WDT_EN */
-#if CONFIG_IDF_TARGET_ESP32
-    static const uint32_t timg_base[] = { 0x3FF5F000, 0x3FF60000 };
-#else
-    static const uint32_t timg_base[] = { 0x6001F000, 0x60020000 };
-#endif
-    for (int i = 0; i < 2; i++) {
-        *(volatile uint32_t *)(timg_base[i] + 0x64) = 0x50D83AA1;  /* unlock */
-        *(volatile uint32_t *)(timg_base[i] + 0x48) &= ~(1u << 31); /* WDT_EN=0 */
-        *(volatile uint32_t *)(timg_base[i] + 0x64) = 0;           /* re-lock */
-    }
 
 #elif CONFIG_IDF_TARGET_ESP32C6 || CONFIG_IDF_TARGET_ESP32C5
-    /* The C3 RTC_CNTL addresses are TIMG0 on the C6 and C5, and the TinyGo
-     * runtime already disables their watchdogs. */
-#else /* RISC-V (ESP32-C3) — different RTC_CNTL offsets, same TIMG offsets */
+    /* The C3 RTC_CNTL addresses are TIMG0 on the C6 and C5. */
+#else /* RISC-V (ESP32-C3) — different RTC_CNTL offsets */
 
     /* --- Clock glitch detector --- */
     *(volatile uint32_t *)0x60008034 &= ~(1u << 20);        /* GLITCH_RST_EN=0 */
@@ -203,37 +168,13 @@ static void espradio_disable_all_wdt(void) {
     /* RTC_CNTL_BROWN_OUT_REG = 0x600080D8 */
     *(volatile uint32_t *)0x600080D8 &= ~((1u << 30) | (1u << 26));
 
-    /* --- Super WDT (SWD) --- */
-    /* RTC_CNTL_SWD_WPROTECT_REG = 0x600080B0, key = 0x8F1D312A */
-    /* RTC_CNTL_SWD_CONF_REG     = 0x600080AC, bit 30 = SWD_DISABLE */
-    *(volatile uint32_t *)0x600080B0 = 0x8F1D312A;          /* unlock */
-    *(volatile uint32_t *)0x600080AC |= (1u << 30);         /* SWD_DISABLE=1 */
-    *(volatile uint32_t *)0x600080B0 = 0;                   /* re-lock */
-
-    /* --- RTC WDT --- */
-    /* RTC_CNTL_WDTWPROTECT_REG = 0x600080A8, key = 0x50D83AA1 */
-    /* RTC_CNTL_WDTCONFIG0_REG  = 0x60008090, bit 31 = WDT_EN */
-    *(volatile uint32_t *)0x600080A8 = 0x50D83AA1;          /* unlock */
-    *(volatile uint32_t *)0x60008090 &= ~(1u << 31);        /* WDT_EN=0 */
-    *(volatile uint32_t *)0x600080A8 = 0;                   /* re-lock */
-
-    /* --- Timer Group 0 MWDT --- */
-    *(volatile uint32_t *)0x6001F064 = 0x50D83AA1;          /* unlock */
-    *(volatile uint32_t *)0x6001F048 &= ~(1u << 31);        /* WDT_EN=0 */
-    *(volatile uint32_t *)0x6001F064 = 0;                   /* re-lock */
-
-    /* --- Timer Group 1 MWDT --- */
-    *(volatile uint32_t *)0x60020064 = 0x50D83AA1;          /* unlock */
-    *(volatile uint32_t *)0x60020048 &= ~(1u << 31);        /* WDT_EN=0 */
-    *(volatile uint32_t *)0x60020064 = 0;                   /* re-lock */
-
 #endif
 }
 
 esp_err_t espradio_wifi_init(void) {
     espradio_rom_hooks_init();
 
-    espradio_disable_all_wdt();
+    espradio_disable_glitch_detectors();
 
     RADIO_DBG("espradio: before esp_wifi_bt_power_domain_on\n");
     esp_wifi_bt_power_domain_on();
