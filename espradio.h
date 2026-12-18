@@ -157,6 +157,7 @@ void espradio_bt_isr_dispatch_5(void); /* esp32c3: runs the blob ISR inline */
 void espradio_bt_isr_dispatch_8(void);
 void espradio_bt_isr_latch_5(void);    /* esp32s3: masks and defers instead */
 void espradio_bt_isr_latch_8(void);
+void espradio_bt_isr_7(void);    /* esp32: the blob's software interrupt */
 void espradio_bt_isr_dispatch_mac(void);   /* esp32c6, esp32c5 */
 void espradio_bt_isr_dispatch_timer(void); /* esp32c6, esp32c5 */
 void espradio_bt_enable_hw_interrupts(void);

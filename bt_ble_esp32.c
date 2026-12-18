@@ -73,13 +73,17 @@ uint32_t espradio_bt_hw_target_code(void) { return 0u; }
 /* TinyGo runs the classic ESP32 at 240 MHz. */
 uint32_t espradio_bt_cpu_ticks_per_us(void) { return 240u; }
 
-/* Deferred interrupt servicing */
+/* Interrupt servicing */
 
-/* The blob asks for the software interrupt through the OSI table. There is no
- * hardware line behind it, so the tick runs the handler instead. */
+/* Raise CPU interrupt 7 for the blob, as cause_sw_intr does in ESP-IDF
+ * components/bt/controller/esp32/bt.c. */
 static volatile uint32_t s_isr_pending_7;
 
-void espradio_bt_sw_intr_raise(void) { s_isr_pending_7 = 1; }
+void espradio_bt_sw_intr_raise(void) {
+    s_isr_pending_7 = 1;
+    uint32_t bit = 1u << 7;
+    __asm__ volatile("wsr %0, intset; rsync" :: "r"(bit) : "memory");
+}
 
 /* Diagnostic counts of the interrupts that occurred and that the tick ran. */
 static volatile uint32_t s_isr_fired_5, s_isr_fired_8;
@@ -90,6 +94,19 @@ extern void espradio_bt_unmask(void);
 /* The Go interrupt handlers in radio_esp32.go call these. The blob ISRs run in
  * the interrupt as in ESP-IDF, since BR/EDR needs a short interrupt latency. */
 volatile uint32_t espradio_bt_hw_isr;
+
+/* The blob clears its INTSET bit when it returns, so a raise during the run
+ * shows only in the flag. Run it again until the flag stays clear. */
+void espradio_bt_isr_7(void) {
+    while (s_isr_pending_7) {
+        s_isr_pending_7 = 0;
+        espradio_bt_hw_isr = 1;
+        if (espradio_bt_run_isr(7)) {
+            s_isr_served_7++;
+        }
+        espradio_bt_hw_isr = 0;
+    }
+}
 
 void espradio_bt_isr_latch_5(void) {
     s_isr_fired_5++;
@@ -133,20 +150,9 @@ int espradio_bt_task_wait_hook(void *queue) {
     return 1;
 }
 
-/* Run the software interrupt on the scheduler goroutine stack. The unmask must be
- * explicit, because schedOnce() restores the INTENABLE value from the pass start. */
+/* The unmask must be explicit, because schedOnce() restores the INTENABLE value
+ * from the pass start. */
 void espradio_bt_chip_service_isrs(void) {
-    if (s_isr_pending_7) {
-        s_isr_pending_7 = 0;
-        /* Mask the level 1 BT interrupts, so the ISRs do not nest. */
-        uint32_t ps;
-        __asm__ volatile("rsil %0, 1" : "=r"(ps) :: "memory");
-        int r = espradio_bt_run_isr(7);
-        __asm__ volatile("wsr %0, ps; rsync" :: "r"(ps) : "memory");
-        if (r) {
-            s_isr_served_7++;
-        }
-    }
     espradio_bt_unmask();
 }
 
