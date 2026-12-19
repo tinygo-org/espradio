@@ -45,6 +45,12 @@ type Config struct {
 	// RxRingSize overrides the default per-target RX ring size (frames).
 	// Zero means use the target default. ESP32 is capped at 6.
 	RxRingSize int
+	// ArenaAlloc allocates the arena backing buffer of size bytes. Nil uses the
+	// target default. Set it to keep the arena in internal SRAM for WiFi DMA.
+	ArenaAlloc func(size int) []byte
+	// RxRingAlloc allocates the RX ring backing buffer of size bytes. Nil uses
+	// the target default. Set it to keep the ring in internal SRAM for WiFi DMA.
+	RxRingAlloc func(size int) []byte
 	// MaxTxPower caps the TX power in units of 0.25 dBm, range 8 to 84.
 	// Zero keeps the blob default. See SetMaxTxPower.
 	MaxTxPower int8

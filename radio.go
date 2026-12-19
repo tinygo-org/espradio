@@ -467,7 +467,7 @@ func enable(config Config) error {
 	// custom section the runtime does not zero.
 	C.espradio_isr_tables_init()
 
-	// Allocate the arena pool from the Go heap and hand it to C -- but only if
+	// Allocate the arena pool and hand it to C -- but only if
 	// nobody has already done so.  espradio_arena_init re-lays the whole pool as
 	// one free block, so calling it when BLEInit got there first would reset the
 	// heap underneath the live BT controller.  BLEInit already guards this the
@@ -477,7 +477,11 @@ func enable(config Config) error {
 		if config.ArenaPoolSize > 0 {
 			poolSize = config.ArenaPoolSize
 		}
-		arenaPool = makeArenaPool(poolSize)
+		if config.ArenaAlloc != nil {
+			arenaPool = config.ArenaAlloc(poolSize)
+		} else {
+			arenaPool = makeArenaPool(poolSize)
+		}
 		C.espradio_arena_init((*C.uint8_t)(unsafe.Pointer(&arenaPool[0])), C.size_t(len(arenaPool)))
 	}
 
@@ -486,7 +490,12 @@ func enable(config Config) error {
 		if config.RxRingSize > 0 {
 			frames = config.RxRingSize
 		}
-		rxRing = makeRxRing(max(frames, 2) * int(C.espradio_netif_rx_slot_size()))
+		ringSize := max(frames, 2) * int(C.espradio_netif_rx_slot_size())
+		if config.RxRingAlloc != nil {
+			rxRing = config.RxRingAlloc(ringSize)
+		} else {
+			rxRing = makeRxRing(ringSize)
+		}
 		C.espradio_netif_rx_ring_init(unsafe.Pointer(&rxRing[0]), C.size_t(len(rxRing)))
 	}
 
