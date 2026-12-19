@@ -118,6 +118,7 @@ func (n *Esplink) NetConnectAP(params APConnectParams) error {
 		EstablishedTimeout: 10 * time.Second,
 		ClosingTimeout:     5 * time.Second,
 		NewBackoff:         func() lneto.BackoffStrategy { return pollBackoff },
+		NewPolicy:          newRTOTimer,
 	}))
 	if err != nil {
 		if debug {
