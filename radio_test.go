@@ -33,3 +33,36 @@ func TestBoolToInt(t *testing.T) {
 		t.Errorf("boolToInt(false) = %v; want 0", got)
 	}
 }
+
+func TestAllocBufferCustom(t *testing.T) {
+	want := make([]byte, 24)
+	var gotSize int
+	got := allocBuffer(func(size int) []byte {
+		gotSize = size
+		return want
+	}, func(size int) []byte {
+		t.Fatal("default allocator called")
+		return nil
+	}, len(want))
+	if gotSize != len(want) {
+		t.Errorf("custom allocator got size %d; want %d", gotSize, len(want))
+	}
+	if &got[0] != &want[0] {
+		t.Error("allocBuffer did not return the custom buffer")
+	}
+}
+
+func TestAllocBufferDefault(t *testing.T) {
+	want := make([]byte, 16)
+	var gotSize int
+	got := allocBuffer(nil, func(size int) []byte {
+		gotSize = size
+		return want
+	}, len(want))
+	if gotSize != len(want) {
+		t.Errorf("default allocator got size %d; want %d", gotSize, len(want))
+	}
+	if &got[0] != &want[0] {
+		t.Error("allocBuffer did not return the default buffer")
+	}
+}
