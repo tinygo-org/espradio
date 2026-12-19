@@ -152,7 +152,7 @@ flowchart TD
 
 ## Updating `esp-wifi`
 
-This package uses files from the [`esp-wifi`](https://github.com/esp-rs/esp-wifi) repository, which is a git submodule. The needed files are copied into the `blobs` directory.
+This package uses files from the [`esp-wifi-sys`](https://github.com/esp-rs/esp-wifi-sys) repository, which is a git submodule in `esp-wifi`. The needed files are copied into the `blobs` directory.
 
 To update them to the latest version, run `make update`. This sets up and updates the submodule, copies the needed files, and patches the ESP32 and ESP32-S3 blobs for the LLD linker. The update may break existing functionality and need changes to TinyGo linker files or other code.
 

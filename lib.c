@@ -15,3 +15,35 @@ void __assert_func(const char *file, int line, const char *func, const char *exp
     printf("ASSERT FAILED: %s:%d %s: %s\n", file, line, func ? func : "", expr ? expr : "");
     while (1) {}
 }
+
+#if CONFIG_IDF_TARGET_ESP32
+#include <stdint.h>
+
+/* ROM function, see ESP-IDF components/esp_rom/esp32/ld/esp32.rom.ld. */
+uint32_t crc32_le(uint32_t crc, const uint8_t *buf, uint32_t len) {
+    return ((uint32_t (*)(uint32_t, const uint8_t *, uint32_t))0x4005cfec)(crc, buf, len);
+}
+#endif
+
+#if defined(__riscv) && !defined(__riscv_atomic)
+#include <stdbool.h>
+#include <stdint.h>
+
+/* wpa_supplicant eloop.c needs this libcall and TinyGo only has the 2, 4 and 8 byte ones. */
+bool __atomic_compare_exchange_1(volatile uint8_t *ptr, uint8_t *expected, uint8_t desired,
+                                 int success, int failure) {
+    (void)success; (void)failure;
+    uint32_t mstatus;
+    __asm__ volatile ("csrrci %0, mstatus, 8" : "=r"(mstatus) :: "memory");
+    bool ok = *ptr == *expected;
+    if (ok) {
+        *ptr = desired;
+    } else {
+        *expected = *ptr;
+    }
+    if (mstatus & 8) {
+        __asm__ volatile ("csrsi mstatus, 8" ::: "memory");
+    }
+    return ok;
+}
+#endif
