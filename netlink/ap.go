@@ -110,16 +110,7 @@ func (n *Esplink) NetConnectAP(params APConnectParams) error {
 		MaxActiveTCPPorts:   uint16(params.MaxTCPPorts),
 		PassivePeers:        params.PassivePeers,
 		AcceptIPv4Broadcast: true,
-	}, n.TCP.apply(xnet.TCPPoolConfig{
-		PoolSize:           2,
-		QueueSize:          4,
-		TxBufSize:          4096,
-		RxBufSize:          1024,
-		EstablishedTimeout: 10 * time.Second,
-		ClosingTimeout:     5 * time.Second,
-		NewBackoff:         func() lneto.BackoffStrategy { return pollBackoff },
-		NewPolicy:          newRTOTimer,
-	}))
+	}, n.TCP.apply(apTCPPoolConfig()))
 	if err != nil {
 		if debug {
 			println("stack failed:", err)
@@ -152,6 +143,20 @@ func (n *Esplink) NetConnectAP(params APConnectParams) error {
 		println("Esplink NetConnectAP: stack started, addr:", params.StaticAddr.String())
 	}
 	return nil
+}
+
+// apTCPPoolConfig returns the AP TCP pool configuration.
+func apTCPPoolConfig() xnet.TCPPoolConfig {
+	return xnet.TCPPoolConfig{
+		PoolSize:           2,
+		QueueSize:          4,
+		TxBufSize:          4096,
+		RxBufSize:          1024,
+		EstablishedTimeout: 10 * time.Second,
+		ClosingTimeout:     5 * time.Second,
+		NewBackoff:         func() lneto.BackoffStrategy { return pollBackoff },
+		NewPolicy:          newRTOTimer,
+	}
 }
 
 // startDHCPServer serves DHCPv4 leases from subnet.
