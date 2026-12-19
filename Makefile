@@ -6,7 +6,7 @@ fmt-check:
 unit-test:
 	CGO_CFLAGS_ALLOW='$(CGO_CFLAGS_ALLOW_PATTERN)' tinygo test -target=esp32c3-qemu.json ./...
 
-UNUSED_HEADERS = esp32c2 esp32c61 esp32h2 esp32s2 \
+UNUSED_HEADERS = esp32c2 esp32c61 esp32h2 esp32h21 esp32h4 esp32s2 esp32s31 \
 	esp_bt_cfg.h libunwind.h nvs_handle.hpp nvs_bootloader.h esp_dpp.h \
 	esp_wps.h smartconfig_ack.h esp_xt_wdt.h
 
@@ -48,4 +48,5 @@ smoke-test:
 
 update-esp-wifi:
 	git submodule update --init esp-wifi
-	git -C esp-wifi pull --rebase origin main
+	git -C esp-wifi fetch origin main
+	git -C esp-wifi checkout FETCH_HEAD

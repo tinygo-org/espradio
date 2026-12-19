@@ -764,11 +764,11 @@ static void espradio_dport_access_stall_other_cpu_end_wrap(void) {
 #endif
 }
 
-/* Stub: request 80 MHz APB clock for WiFi — no-op (clocks are already enabled in init). */
-static void espradio_wifi_apb80m_request(void) {
+/* No-op as in ESP-IDF when CONFIG_PM_ENABLE is off. */
+static void espradio_wifi_pm_sleep_lock_acquire(void) {
 }
 
-static void espradio_wifi_apb80m_release(void) {
+static void espradio_wifi_pm_sleep_lock_release(void) {
 }
 
 /* The blob calls _wifi_clock_enable/_wifi_clock_disable asymmetrically
@@ -1530,6 +1530,13 @@ static void espradio_regdma_link_set_write_wait_content(void *link, uint32_t val
 static void *espradio_sleep_retention_find_link_by_id(int id) {
     (void)id; return NULL;
 }
+
+/* ESP-IDF returns 1 when CONFIG_MAC_BB_PD is off, see esp_wifi/esp32c6/esp_adapter.c. */
+static int32_t espradio_sleep_retention_noop(void) { return 1; }
+#endif
+
+#if CONFIG_SOC_WIFI_HE_SUPPORT
+static bool espradio_wifi_disable_ac_ax(void) { return false; }
 #endif
 
 static int espradio_coex_schm_flexible_period_set(uint8_t period) {
@@ -1817,8 +1824,8 @@ wifi_osi_funcs_t espradio_osi_funcs = {
     ._rand = espradio_rand,
     ._dport_access_stall_other_cpu_start_wrap = espradio_dport_access_stall_other_cpu_start_wrap,
     ._dport_access_stall_other_cpu_end_wrap = espradio_dport_access_stall_other_cpu_end_wrap,
-    ._wifi_apb80m_request = espradio_wifi_apb80m_request,
-    ._wifi_apb80m_release = espradio_wifi_apb80m_release,
+    ._wifi_pm_sleep_lock_acquire = espradio_wifi_pm_sleep_lock_acquire,
+    ._wifi_pm_sleep_lock_release = espradio_wifi_pm_sleep_lock_release,
     ._phy_disable = espradio_phy_disable,
     ._phy_enable = espradio_phy_enable,
 #if CONFIG_IDF_TARGET_ESP32 || CONFIG_ESP_WIFI_TARGET_ESP32
@@ -1896,6 +1903,15 @@ wifi_osi_funcs_t espradio_osi_funcs = {
     ._coex_schm_flexible_period_set = espradio_coex_schm_flexible_period_set,
     ._coex_schm_flexible_period_get = espradio_coex_schm_flexible_period_get,
     ._coex_schm_get_phase_by_idx = espradio_coex_schm_get_phase_by_idx,
+#if CONFIG_SOC_WIFI_HE_SUPPORT
+    ._wifi_disable_ac_ax = espradio_wifi_disable_ac_ax,
+#endif
+#if CONFIG_IDF_TARGET_ESP32C6 || CONFIG_IDF_TARGET_ESP32C5
+    ._wifi_bb_sleep_retention_attach = espradio_sleep_retention_noop,
+    ._wifi_bb_sleep_retention_detach = espradio_sleep_retention_noop,
+    ._wifi_mac_sleep_retention_attach = espradio_sleep_retention_noop,
+    ._wifi_mac_sleep_retention_detach = espradio_sleep_retention_noop,
+#endif
     ._magic = ESP_WIFI_OS_ADAPTER_MAGIC,
 };
 

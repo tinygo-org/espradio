@@ -64,6 +64,7 @@ typedef struct {
     void (*esp_hw_power_down)(void);
     void (*esp_hw_power_up)(void);
     void (*ets_backup_dma_copy)(uint32_t, uint32_t, uint32_t, int);
+    void *(*malloc_retention)(uint32_t);
     void (*ets_delay_us)(uint32_t);
     void (*btdm_rom_table_ready)(void);
     void (*coex_bt_wakeup_request)(void);
@@ -74,7 +75,7 @@ typedef struct {
 
 static const bt_osi_funcs_t s_bt_osi_funcs = {
     .magic   = 0xFADEBEAD,
-    .version = 0x0001000A,
+    .version = 0x0001000B,
     .interrupt_alloc          = bt_interrupt_alloc,
     .interrupt_free           = bt_interrupt_free,
     .interrupt_handler_set    = bt_interrupt_handler_set,
@@ -129,6 +130,7 @@ static const bt_osi_funcs_t s_bt_osi_funcs = {
     .esp_hw_power_down        = bt_hw_power_down,
     .esp_hw_power_up          = bt_hw_power_up,
     .ets_backup_dma_copy      = bt_ets_backup_dma_copy,
+    .malloc_retention         = bt_malloc,
     .ets_delay_us             = bt_ets_delay_us,
     .btdm_rom_table_ready     = bt_rom_table_ready,
     .coex_bt_wakeup_request   = bt_coex_bt_wakeup_request,

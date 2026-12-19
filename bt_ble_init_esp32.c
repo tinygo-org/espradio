@@ -10,8 +10,8 @@
 
 /* ESP-IDF sets this from the BR/EDR synchronous connection count, which the
  * vendored headers do not carry. BLE only, thus there are none. */
-#ifndef UT_BR_EDR_CTRL_MAX_SYNC_CONN_EFF
-#define UT_BR_EDR_CTRL_MAX_SYNC_CONN_EFF 0
+#ifndef UC_BR_EDR_CTRL_MAX_SYNC_CONN_EFF
+#define UC_BR_EDR_CTRL_MAX_SYNC_CONN_EFF 0
 #endif
 
 /* ESP-IDF takes this from FreeRTOS. The default gives a controller task
