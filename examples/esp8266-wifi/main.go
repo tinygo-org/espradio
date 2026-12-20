@@ -40,7 +40,7 @@ import (
 //	TCPEstablishedTO: timeout to establish accepted TCP connection.
 //	TCPClosingTO:    timeout to close TCP connection before abort.
 //
-// Build with -tags=esp8266_frames to log the first frames over UART.
+// Build with -tags=esp8266_frames to enable frame, runtime and error logs over UART.
 var (
 	WiFiMode    = "sta"
 	WiFiSSID    = ""
@@ -80,7 +80,7 @@ func (d *frameDev) rx(frame []byte) {
 		frame = frame[:len(d.q[0])]
 	}
 	if d.tail-d.head >= uint32(len(d.q)) {
-		println("RX ring full")
+		debugMsg("RX ring full")
 		return
 	}
 	idx := d.tail % uint32(len(d.q))
@@ -94,7 +94,7 @@ func (d *frameDev) SendOffsetEthFrame(f []byte) error {
 	debugFrameTX(f)
 	err := esp8266.SendRaw(d.ifx, f)
 	if err != nil {
-		println("TX err", err.Error())
+		debugErr("TX err", err)
 	}
 	return err
 }
@@ -186,7 +186,7 @@ func rxWorker() {
 			rxIngressBufs[0] = frame
 			if err := stack.IngressPackets(rxIngressBufs[:], 0); err != nil {
 				if err != lneto.ErrPacketDrop {
-					println("ingress err", err.Error())
+					debugErr("ingress err", err)
 				}
 			}
 			continue
@@ -199,12 +199,12 @@ func txWorker() {
 		txWorkBufs[0] = txWorkBuf[:]
 		txWorkSizes[0] = 0
 		if err := stack.EgressPackets(txWorkBufs[:], txWorkSizes[:], 0); err != nil {
-			println("egress err", err.Error())
+			debugErr("egress err", err)
 		}
 		if n := txWorkSizes[0]; n > 0 {
 			txWorkBufs[0] = txWorkBuf[:n]
 			if err := dev.SendOffsetEthFrame(txWorkBuf[:n]); err != nil {
-				println("tx worker err", err.Error())
+				debugErr("tx worker err", err)
 			}
 			continue
 		}
@@ -296,7 +296,6 @@ func setupWiFi() esp8266.Interface {
 		connected := false
 		lastFailed := false
 		for attempt := 0; attempt < 100 && !connected; attempt++ {
-			println("connect attempt", attempt)
 			if attempt > 0 && !lastFailed {
 				esp8266.Disconnect()
 				time.Sleep(500 * time.Millisecond)
@@ -308,7 +307,7 @@ func setupWiFi() esp8266.Interface {
 			}
 			lastFailed = false
 			if err := esp8266.Connect(); err != nil {
-				println("connect err", err.Error())
+				debugErr("connect err", err)
 			}
 			deadline := time.Now().Add(15 * time.Second)
 			for time.Now().Before(deadline) && !connected && !lastFailed {
@@ -316,11 +315,6 @@ func setupWiFi() esp8266.Interface {
 					ev, ok := esp8266.PollEvent()
 					if !ok {
 						break
-					}
-					if len(ev.Raw) > 43 {
-						println("event", int32(ev.ID), "reason", int32(ev.Raw[43]))
-					} else {
-						println("event", int32(ev.ID))
 					}
 					if ev.ID == esp8266.EventStationConnected {
 						connected = true
@@ -455,9 +449,8 @@ func serveHTTP(addr netip.Addr) {
 		fail("unknown HTTPMode")
 	}
 	mux.Handle("GET /", func(ex *httphi.Exchange) {
-		println("GET /")
 		if err := ex.Respond(httphi.StatusOK, "text/html; charset=utf-8", buildStatusPage()); err != nil {
-			println("respond err", err.Error())
+			debugErr("respond err", err)
 		}
 	})
 	mux.Handle("GET /favicon.ico", func(ex *httphi.Exchange) {
@@ -484,24 +477,22 @@ func serveHTTP(addr netip.Addr) {
 		connHandle, err := ll.TryAccept()
 		if err != nil {
 			if err != lneto.ErrExhausted {
-				println("accept err", err.Error())
+				debugErr("accept err", err)
 			}
 			time.Sleep(5 * time.Millisecond)
 			continue
 		}
-		println("accepted connection")
 		connHandle.SetDeadline(time.Now().Add(8 * time.Second))
 		connHandleVar = connHandle
 		if exch.Acquire(&connHandleVar) {
 			if err := httphi.Handle(&exch, &mux, nil); err != nil {
-				println("http err", err.Error())
+				debugErr("http err", err)
 			}
 			logRuntimeState("after HTTP response")
 			exch.Release()
 		} else {
 			connHandle.Close()
 		}
-		println("response done")
 	}
 }
 
@@ -516,7 +507,7 @@ func runHTTPClient(local netip.Addr) {
 			netip.AddrPortFrom(local, 0), target)
 		cancel()
 		if err != nil {
-			println("http dial err", err.Error())
+			debugErr("http dial err", err)
 			time.Sleep(time.Second)
 			continue
 		}
@@ -527,20 +518,16 @@ func runHTTPClient(local netip.Addr) {
 		req = append(req, target.String()...)
 		req = append(req, "\r\nConnection: close\r\n\r\n"...)
 		if _, err := conn.Write(req); err != nil {
-			println("http write err", err.Error())
+			debugErr("http write err", err)
 			conn.Close()
 			time.Sleep(time.Second)
 			continue
 		}
-		total := 0
 		for {
-			n, err := conn.Read(httpResp[:])
-			total += n
-			if err != nil {
+			if _, err := conn.Read(httpResp[:]); err != nil {
 				break
 			}
 		}
-		println("http client response bytes", total)
 		conn.Close()
 		time.Sleep(2 * time.Second)
 	}
@@ -618,15 +605,6 @@ func appendRuntimeStats(b []byte) []byte {
 	b = appendKVUint(b, "num gc", uint64(runtimeStats.NumGC))
 	b = appendKVUint(b, "goroutines", uint64(runtime.NumGoroutine()))
 	return b
-}
-
-//go:noinline
-func logRuntimeState(tag string) {
-	runtime.ReadMemStats(&runtimeStats)
-	println(tag, "alloc", uint32(runtimeStats.Alloc), "total", uint32(runtimeStats.TotalAlloc),
-		"sys", uint32(runtimeStats.Sys), "heapObj", uint32(runtimeStats.HeapObjects),
-		"mallocs", uint32(runtimeStats.Mallocs), "frees", uint32(runtimeStats.Frees),
-		"numGC", uint32(runtimeStats.NumGC), "goroutines", uint32(runtime.NumGoroutine()))
 }
 
 //go:noinline

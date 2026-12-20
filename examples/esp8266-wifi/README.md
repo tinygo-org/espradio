@@ -5,9 +5,11 @@ It uses lneto for ARP, IPv4, ICMP echo, TCP and HTTP handling. The page is plain
 HTML without JavaScript, reports Wi-Fi/runtime counters and links `/zeros`.
 `/zeros` streams exactly 15360 zero bytes in small chunks.
 
-Frame logging can be enabled separately with `-tags=esp8266_frames`. It prints
-the first frames over UART and is intended only for low-rate debugging because
-serial output adds significant latency.
+Debug frame, runtime heap and error logging can be enabled separately with
+`-tags=esp8266_frames`. It prints the first frames and runtime/error messages
+over UART and is intended only for low-rate debugging because serial output adds
+significant latency. Without this tag only normal lifecycle output and fatal
+failures are printed.
 
 ## Target requirements
 
