@@ -413,12 +413,17 @@ var arenaPool []byte
 // rxRing keeps the RX ring backing memory reachable from Go.
 var rxRing []byte
 
-// allocBuffer calls alloc when set, otherwise def.
-func allocBuffer(alloc, def func(size int) []byte, size int) []byte {
-	if alloc != nil {
-		return alloc(size)
+// allocBuffer calls alloc when set, otherwise def. Custom allocators must
+// return at least size bytes.
+func allocBuffer(alloc, def func(size int) []byte, size int) ([]byte, error) {
+	if alloc == nil {
+		return def(size), nil
 	}
-	return def(size)
+	buf := alloc(size)
+	if len(buf) < size {
+		return nil, ErrAllocSize
+	}
+	return buf, nil
 }
 
 func arenaStats() (used, capacity uint32) {
@@ -485,7 +490,11 @@ func enable(config Config) error {
 		if config.ArenaPoolSize > 0 {
 			poolSize = config.ArenaPoolSize
 		}
-		arenaPool = allocBuffer(config.ArenaAlloc, makeArenaPool, poolSize)
+		buf, err := allocBuffer(config.ArenaAlloc, makeArenaPool, poolSize)
+		if err != nil {
+			return enableFailed(err)
+		}
+		arenaPool = buf
 		C.espradio_arena_init((*C.uint8_t)(unsafe.Pointer(&arenaPool[0])), C.size_t(len(arenaPool)))
 	}
 
@@ -495,7 +504,11 @@ func enable(config Config) error {
 			frames = config.RxRingSize
 		}
 		ringSize := max(frames, 2) * int(C.espradio_netif_rx_slot_size())
-		rxRing = allocBuffer(config.RxRingAlloc, makeRxRing, ringSize)
+		buf, err := allocBuffer(config.RxRingAlloc, makeRxRing, ringSize)
+		if err != nil {
+			return enableFailed(err)
+		}
+		rxRing = buf
 		C.espradio_netif_rx_ring_init(unsafe.Pointer(&rxRing[0]), C.size_t(len(rxRing)))
 	}
 
