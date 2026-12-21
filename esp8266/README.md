@@ -37,8 +37,10 @@ Known limits:
 - `Connect` waits up to 20 s and retries failed attempts inside that time.
 - `esp_get_free_heap_size` reports a fixed 32 KB to the libraries.
 
-Not tested yet: joining an open network with this code, a wrong password,
-`Disconnect`, the link dropping and coming back, and ping.
+Tested on a board: joining a WPA2 network with `Link`, a wrong password
+(reported as a handshake timeout) and a missing network. Not tested yet: an
+open network with this code, `Disconnect`, the link dropping and coming
+back, and ping.
 
 Open risks from bringing up the libraries, not seen in 10 minute runs:
 
@@ -47,6 +49,27 @@ Open risks from bringing up the libraries, not seen in 10 minute runs:
 - The TinyGo heap keeps its free list inside freed blocks, so it tolerates less
   use after `free` than the heap of the SDK.
 - A hang after the third scan was seen once and not reproduced.
+
+## Boards and flashing
+
+Tested on the ESP8266 of an Arduino Mega2560+WiFi board (ESP8266EX with
+4 MB of flash, `-target nodemcu`). Other ESP8266 boards should work with the
+`nodemcu` or `d1mini` target.
+
+On the Mega2560+WiFi, DIP switches 5, 6 and 7 on connect USB to the ESP8266
+and hold GPIO0 low, so it starts in the ROM bootloader. Flash, then either
+turn switch 7 off and reset, or start the program from the bootloader:
+
+```
+esptool --port COM4 --after no-reset write-flash 0x0 program.bin
+esptool --port COM4 --no-stub --after no-reset run
+```
+
+## Memory
+
+With the WiFi libraries running, `examples/esp8266-http` has about 41 KB of
+heap in use and 9 KB free. Each goroutine costs a 4 KB stack. TLS does not
+fit.
 
 ## Staying connected
 
@@ -96,7 +119,6 @@ not answer. The DHCP client of lneto needs both of these, see RFC 2131 section
 - the BROADCAST flag in DISCOVER and REQUEST
 - retransmission when no reply comes
 
-Both are in the `dhcp-broadcast-flag` branch of lneto, to be sent upstream.
-Renewing the lease at T1 and T2 (RFC 2131 section 4.4.5) is in the
-`dhcp-renew` branch, which builds on it. Without it the lease is never
+Both are in soypat/lneto#412. Renewing the lease at T1 and T2 (RFC 2131
+section 4.4.5) is in soypat/lneto#414. Without it the lease is never
 extended.
