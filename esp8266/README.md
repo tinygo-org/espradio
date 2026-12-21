@@ -23,7 +23,6 @@ Not supported:
 - WPA3, WPA2-Enterprise, WPS, access point mode and power saving.
 - Protected management frames (802.11w). The software CCMP and BIP routines
   the libraries call for them are stubs, so a network that requires PMF fails.
-- `RSSI()`, planned for the station API, is not written yet.
 
 Known limits:
 
@@ -48,6 +47,17 @@ Open risks from bringing up the libraries, not seen in 10 minute runs:
 - The TinyGo heap keeps its free list inside freed blocks, so it tolerates less
   use after `free` than the heap of the SDK.
 - A hang after the third scan was seen once and not reproduced.
+
+## Staying connected
+
+The libraries do not reconnect after the link drops. `Link` has the API of
+`espradio.Link`: after a drop it calls the `LinkNotify` callback and
+reconnects as many times as the callback returns. The reconnect runs on one
+goroutine of `Link`, not on the task of the libraries that reports the drop.
+
+The address may have changed while the link was down, so run `EnableDHCP`
+again when the callback reports the link up. `examples/esp8266-http` does
+this, renews its lease, and feeds the watchdog of `machine/watchdog`.
 
 ## Goroutine stack size
 
@@ -87,3 +97,6 @@ not answer. The DHCP client of lneto needs both of these, see RFC 2131 section
 - retransmission when no reply comes
 
 Both are in the `dhcp-broadcast-flag` branch of lneto, to be sent upstream.
+Renewing the lease at T1 and T2 (RFC 2131 section 4.4.5) is in the
+`dhcp-renew` branch, which builds on it. Without it the lease is never
+extended.
