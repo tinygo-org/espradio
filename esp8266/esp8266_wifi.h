@@ -195,6 +195,8 @@ esp_err_t esp_event_send(system_event_t *event);
 esp_err_t esp_wifi_set_config(uint32_t interface, wifi_config_t *conf);
 esp_err_t esp_wifi_connect(void);
 esp_err_t esp_wifi_disconnect(void);
+// esp_private/wifi.h of the SDK.
+int8_t esp_wifi_get_ap_rssi(void);
 
 // esp_aio.h.
 typedef struct esp_aio {

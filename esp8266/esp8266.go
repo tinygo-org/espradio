@@ -183,6 +183,14 @@ func Connected() bool {
 	return linkUp.Get() != 0
 }
 
+// RSSI returns the signal strength of the access point in dBm, or 0 when not connected.
+func RSSI() int8 {
+	if !Connected() {
+		return 0
+	}
+	return int8(C.esp_wifi_get_ap_rssi())
+}
+
 // SetLinkNotify sets a function called with the link state each time it changes.
 // It runs on a task of the WiFi libraries, so it must return quickly.
 func SetLinkNotify(cb func(connected bool)) {
