@@ -138,6 +138,14 @@ func Connect(cfg STAConfig) error {
 	if len(password) > 0 {
 		pw = (*C.uint8_t)(&password[0])
 	}
+	if Connected() {
+		// The libraries send no event for a connect while connected.
+		linkEvent.Set(0)
+		C.esp_wifi_disconnect()
+		for i := 0; i < 200 && linkEvent.Get() != C.SYSTEM_EVENT_STA_DISCONNECTED; i++ {
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
 	linkEvent.Set(0)
 	err := onDriverStack(func() C.int {
 		return C.esp8266_wifi_connect((*C.uint8_t)(&ssid[0]), C.size_t(len(ssid)), pw, C.size_t(len(password)))
