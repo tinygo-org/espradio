@@ -32,10 +32,22 @@ type AccessPoint struct {
 	AuthMode uint8
 }
 
+// STAConfig names the network Connect joins. An empty Password means an open network.
+type STAConfig struct {
+	SSID     string
+	Password string
+}
+
 var (
 	bootTime = time.Now()
 	scanDone volatile.Register8
 	started  bool
+
+	// Written by esp8266_event, which runs on a task of the libraries.
+	linkUp       volatile.Register8
+	linkEvent    volatile.Register8
+	linkReason   volatile.Register8
+	linkNotifyCb func(connected bool)
 )
 
 // Init brings up the clocks, the PHY and the WiFi driver in station mode.
@@ -47,11 +59,19 @@ func Init() error {
 	// FRC2 timer of ets_timer in libcore. Without Enable the handler is dropped.
 	interrupt.New(7, func(interrupt.Interrupt) { C.esp8266_soft_isr() }).Enable()
 	interrupt.New(10, func(interrupt.Interrupt) { C.esp8266_isr(10) }).Enable()
-	if err := C.esp8266_wifi_init(); err != 0 {
+	if err := onDriverStack(func() C.int { return C.esp8266_wifi_init() }); err != 0 {
 		return wifiError("init", int32(err))
 	}
 	started = true
 	return nil
+}
+
+// onDriverStack runs fn on a new goroutine and waits for it. The libraries need
+// about 1.1 KB of stack to start, too much on top of a large caller frame.
+func onDriverStack(fn func() C.int) C.int {
+	done := make(chan C.int, 1)
+	go func() { done <- fn() }()
+	return <-done
 }
 
 // Scan searches all channels and returns the access points it found.
@@ -60,7 +80,7 @@ func Scan() ([]AccessPoint, error) {
 		return nil, err
 	}
 	scanDone.Set(0)
-	if err := C.esp8266_wifi_scan(); err != 0 {
+	if err := onDriverStack(func() C.int { return C.esp8266_wifi_scan() }); err != 0 {
 		return nil, wifiError("scan", int32(err))
 	}
 	deadline := time.Now().Add(10 * time.Second)
@@ -98,6 +118,93 @@ func Scan() ([]AccessPoint, error) {
 		copy(aps[i].BSSID[:], C.GoBytes(unsafe.Pointer(&r.bssid[0]), 6))
 	}
 	return aps, nil
+}
+
+// Connect joins the network and waits until the association finishes.
+func Connect(cfg STAConfig) error {
+	if err := Init(); err != nil {
+		return err
+	}
+	ssid, password := []byte(cfg.SSID), []byte(cfg.Password)
+	if len(ssid) == 0 || len(ssid) > 32 {
+		return errors.New("espradio: SSID must have 1 to 32 bytes")
+	}
+	// IEEE 802.11 Annex M.4 takes a passphrase of 8 to 63 characters or a
+	// PSK of 64 hex digits.
+	if n := len(password); n != 0 && (n < 8 || n > 64) {
+		return errors.New("espradio: password must have 8 to 64 characters")
+	}
+	var pw *C.uint8_t
+	if len(password) > 0 {
+		pw = (*C.uint8_t)(&password[0])
+	}
+	linkEvent.Set(0)
+	err := onDriverStack(func() C.int {
+		return C.esp8266_wifi_connect((*C.uint8_t)(&ssid[0]), C.size_t(len(ssid)), pw, C.size_t(len(password)))
+	})
+	if err != 0 {
+		return wifiError("connect", int32(err))
+	}
+	// An access point that still holds a session from before a reset may
+	// ignore the first attempts, so failed attempts are retried until the
+	// deadline, like the event handlers of ESP-IDF examples do.
+	deadline := time.Now().Add(20 * time.Second)
+	var lastErr error = errors.New("espradio: connect timed out")
+	for {
+		switch linkEvent.Get() {
+		case C.SYSTEM_EVENT_STA_CONNECTED:
+			return nil
+		case C.SYSTEM_EVENT_STA_DISCONNECTED:
+			lastErr = &DisconnectError{Reason: linkReason.Get()}
+			linkEvent.Set(0)
+			if time.Now().Add(time.Second).Before(deadline) {
+				time.Sleep(500 * time.Millisecond)
+				C.esp_wifi_connect()
+			}
+		}
+		if time.Now().After(deadline) {
+			C.esp_wifi_disconnect()
+			return lastErr
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// Disconnect leaves the network.
+func Disconnect() error {
+	if err := C.esp_wifi_disconnect(); err != 0 {
+		return wifiError("disconnect", int32(err))
+	}
+	return nil
+}
+
+// Connected reports whether the station is associated with an access point.
+func Connected() bool {
+	return linkUp.Get() != 0
+}
+
+// SetLinkNotify sets a function called with the link state each time it changes.
+// It runs on a task of the WiFi libraries, so it must return quickly.
+func SetLinkNotify(cb func(connected bool)) {
+	linkNotifyCb = cb
+}
+
+// DisconnectError is the reason code the libraries gave for a failed or lost
+// connection, wifi_err_reason_t of the SDK.
+type DisconnectError struct {
+	Reason uint8
+}
+
+func (e *DisconnectError) Error() string {
+	switch e.Reason {
+	case 2, 202:
+		return "espradio: authentication failed"
+	case 15, 204:
+		return "espradio: handshake timed out, check the password"
+	case 201:
+		return "espradio: access point not found"
+	}
+	return "espradio: disconnected with reason " + itoa(int32(e.Reason))
 }
 
 type wifiErr struct {
@@ -167,8 +274,23 @@ func esp8266_random() uint32 {
 }
 
 //export esp8266_event
-func esp8266_event(id uint32) {
-	if id == C.SYSTEM_EVENT_SCAN_DONE {
+func esp8266_event(id uint32, reason uint8) {
+	switch id {
+	case C.SYSTEM_EVENT_SCAN_DONE:
 		scanDone.Set(1)
+	case C.SYSTEM_EVENT_STA_CONNECTED:
+		linkUp.Set(1)
+		linkEvent.Set(uint8(id))
+		if linkNotifyCb != nil {
+			linkNotifyCb(true)
+		}
+	case C.SYSTEM_EVENT_STA_DISCONNECTED:
+		wasUp := linkUp.Get() != 0
+		linkUp.Set(0)
+		linkReason.Set(reason)
+		linkEvent.Set(uint8(id))
+		if wasUp && linkNotifyCb != nil {
+			linkNotifyCb(false)
+		}
 	}
 }

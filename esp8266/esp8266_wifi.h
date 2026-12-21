@@ -87,9 +87,49 @@ typedef struct {
 _Static_assert(sizeof(wifi_country_t) == 12, "wifi_country_t layout");
 _Static_assert(sizeof(wifi_ap_record_t) == 80, "wifi_ap_record_t layout");
 
-#define SYSTEM_EVENT_WIFI_READY 0
-#define SYSTEM_EVENT_SCAN_DONE  1
-#define SYSTEM_EVENT_STA_START  2
+#define SYSTEM_EVENT_WIFI_READY       0
+#define SYSTEM_EVENT_SCAN_DONE        1
+#define SYSTEM_EVENT_STA_START        2
+#define SYSTEM_EVENT_STA_CONNECTED    4
+#define SYSTEM_EVENT_STA_DISCONNECTED 5
+
+// Offset of reason in wifi_event_sta_disconnected_t.
+#define STA_DISCONNECTED_REASON 39
+
+#define WIFI_IF_STA 0
+
+typedef struct {
+    int8_t rssi;
+    uint32_t authmode; // wifi_auth_mode_t
+} wifi_fast_scan_threshold_t;
+
+typedef struct {
+    bool capable;
+    bool required;
+} wifi_pmf_config_t;
+
+typedef struct {
+    uint8_t ssid[32];
+    uint8_t password[64];
+    uint32_t scan_method; // wifi_scan_method_t
+    bool bssid_set;
+    uint8_t bssid[6];
+    uint8_t channel;
+    uint16_t listen_interval;
+    uint32_t sort_method; // wifi_sort_method_t
+    wifi_fast_scan_threshold_t threshold;
+    wifi_pmf_config_t pmf_cfg;
+    uint32_t rm_enabled : 1;
+    uint32_t btm_enabled : 1;
+    uint32_t reserved : 30;
+} wifi_sta_config_t;
+
+// The AP member of the SDK union is smaller, so only sta is kept.
+typedef union {
+    wifi_sta_config_t sta;
+} wifi_config_t;
+
+_Static_assert(sizeof(wifi_sta_config_t) == 132, "wifi_sta_config_t layout");
 
 typedef struct {
     uint32_t event_id;
@@ -132,6 +172,17 @@ _Static_assert(sizeof(wifi_init_config_t) == 36, "wifi_init_config_t layout");
 // FreeRTOS ticks of the SDK, CONFIG_FREERTOS_HZ is 100.
 #define ESP8266_TICK_MS 10
 
+// Masks interrupts up to level 3, the NMI still runs.
+static inline uint32_t irq_disable(void) {
+    uint32_t ps;
+    __asm__ volatile("rsil %0, 3" : "=r"(ps) : : "memory");
+    return ps;
+}
+
+static inline void irq_restore(uint32_t ps) {
+    __asm__ volatile("wsr %0, ps\n rsync" : : "r"(ps) : "memory");
+}
+
 esp_err_t esp_wifi_init_internal(const wifi_init_config_t *config);
 esp_err_t esp_wifi_set_mode(uint32_t mode); // wifi_mode_t
 esp_err_t esp_wifi_start(void);
@@ -141,9 +192,32 @@ esp_err_t esp_wifi_scan_get_ap_records(uint16_t *number, wifi_ap_record_t *ap_re
 esp_err_t esp_wifi_set_rx_pbuf_mem_type(uint32_t type);
 esp_err_t mac_init(void);
 esp_err_t esp_event_send(system_event_t *event);
+esp_err_t esp_wifi_set_config(uint32_t interface, wifi_config_t *conf);
+esp_err_t esp_wifi_connect(void);
+esp_err_t esp_wifi_disconnect(void);
+
+// esp_aio.h.
+typedef struct esp_aio {
+    int fd;
+    const char *pbuf;
+    size_t len;
+    int (*cb)(struct esp_aio *aio);
+    void *arg;
+    int ret;
+} esp_aio_t;
+
+typedef esp_err_t (*wifi_rxcb_t)(void *buffer, uint16_t len, void *eb);
+esp_err_t esp_wifi_internal_reg_rxcb(uint32_t ifx, wifi_rxcb_t fn);
+void esp_wifi_internal_free_rx_buffer(void *eb);
+int ieee80211_output_pbuf(esp_aio_t *aio);
 
 void wDev_ProcessFiq(void);
 int MacIsrSigPostDefHdl(void);
 
 int esp8266_wifi_init(void);
 int esp8266_wifi_scan(void);
+int esp8266_wifi_connect(const uint8_t *ssid, size_t ssid_len, const uint8_t *password, size_t password_len);
+int esp8266_netif_start(void);
+int esp8266_netif_tx(const void *frame, uint16_t len);
+int esp8266_netif_rx_pop(void *buf, uint16_t size);
+void esp8266_read_mac(uint8_t mac[6]);

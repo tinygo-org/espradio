@@ -16,17 +16,11 @@ void esp8266_yield(void);
 void esp8266_sleep_ms(uint32_t ms);
 uint64_t esp8266_time_us(void);
 uint32_t esp8266_random(void);
-void esp8266_event(uint32_t id);
+void esp8266_event(uint32_t id, uint8_t reason);
 
-static inline uint32_t irq_disable(void) {
-    uint32_t ps;
-    __asm__ volatile("rsil %0, 3" : "=r"(ps) : : "memory");
-    return ps;
-}
 
-static inline void irq_restore(uint32_t ps) {
-    __asm__ volatile("wsr %0, ps\n rsync" : : "r"(ps) : "memory");
-}
+// Nesting depth of the NMI handler in targets/esp8266-interrupts.S of TinyGo.
+extern volatile uint32_t esp8266_nmi_depth;
 
 // Tasks.
 
@@ -164,7 +158,13 @@ uint32_t __wifi_queue_msg_num(void *queue) {
 static uint32_t critical_nest;
 static uint32_t critical_ps;
 
+// Inside the NMI these do nothing, as in port.c of the SDK. Otherwise the
+// NMI could change critical_ps between the steps of vPortExitCritical.
+
 void vPortEnterCritical(void) {
+    if (esp8266_nmi_depth) {
+        return;
+    }
     uint32_t ps = irq_disable();
     if (critical_nest++ == 0) {
         critical_ps = ps;
@@ -172,8 +172,12 @@ void vPortEnterCritical(void) {
 }
 
 void vPortExitCritical(void) {
+    if (esp8266_nmi_depth) {
+        return;
+    }
+    uint32_t ps = critical_ps;
     if (--critical_nest == 0) {
-        irq_restore(critical_ps);
+        irq_restore(ps);
     }
 }
 
@@ -186,6 +190,9 @@ void vPortExitCritical(void) {
 extern uint32_t WDEV_INTEREST_EVENT;
 
 void vPortETSIntrLock(void) {
+    if (esp8266_nmi_depth) {
+        return;
+    }
     uint32_t nmi = NMI_INT_ENABLE_REG;
     vPortEnterCritical();
     NMI_INT_ENABLE_REG = 0;
@@ -196,6 +203,9 @@ void vPortETSIntrLock(void) {
 }
 
 void vPortETSIntrUnlock(void) {
+    if (esp8266_nmi_depth) {
+        return;
+    }
     uint32_t nmi = NMI_INT_ENABLE_REG;
     NMI_INT_ENABLE_REG = 0;
     INT_ENA_WDEV = WDEV_INTEREST_EVENT;
@@ -256,6 +266,7 @@ void esp8266_soft_isr(void) {
 }
 
 // The WiFi MAC interrupt is the NMI. A nonzero result re-arms it.
+
 __attribute__((section(".iram.text.tinygo_nmi_handler")))
 uint32_t tinygo_nmi_handler(void) {
     wDev_ProcessFiq();
@@ -325,7 +336,11 @@ uint32_t esp_log_early_timestamp(void) {
 }
 
 esp_err_t esp_event_send(system_event_t *event) {
-    esp8266_event(event->event_id);
+    uint8_t reason = 0;
+    if (event->event_id == SYSTEM_EVENT_STA_DISCONNECTED) {
+        reason = event->event_info[STA_DISCONNECTED_REASON];
+    }
+    esp8266_event(event->event_id, reason);
     return ESP_OK;
 }
 
@@ -395,8 +410,3 @@ esp_err_t nvs_set_u8(uint32_t h, const char *k, uint8_t v) { return ESP_ERR_NVS_
 esp_err_t nvs_get_u16(uint32_t h, const char *k, uint16_t *v) { return ESP_ERR_NVS_NOT_FOUND; }
 esp_err_t nvs_set_u16(uint32_t h, const char *k, uint16_t v) { return ESP_ERR_NVS_NOT_FOUND; }
 
-// WPA2 crypto comes with station connect. A scan never calls these.
-int ccmp_decrypt(void) { return -1; }
-int ccmp_encrypt(void) { return -1; }
-int omac1_aes_128(void) { return -1; }
-int pbkdf2_sha1(void) { return -1; }

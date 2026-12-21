@@ -50,3 +50,17 @@ int esp8266_wifi_scan(void) {
     };
     return esp_wifi_scan_start(&cfg, false);
 }
+
+int esp8266_wifi_connect(const uint8_t *ssid, size_t ssid_len, const uint8_t *password, size_t password_len) {
+    wifi_config_t cfg = {0};
+    if (ssid_len > sizeof(cfg.sta.ssid) || password_len > sizeof(cfg.sta.password)) {
+        return ESP_FAIL;
+    }
+    memcpy(cfg.sta.ssid, ssid, ssid_len);
+    memcpy(cfg.sta.password, password, password_len);
+    esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &cfg);
+    if (err != ESP_OK) {
+        return err;
+    }
+    return esp_wifi_connect();
+}
