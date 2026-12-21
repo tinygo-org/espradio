@@ -1,3 +1,5 @@
+//go:build !esp8266
+
 package netlink
 
 import (

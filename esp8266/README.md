@@ -71,6 +71,16 @@ With the WiFi libraries running, `examples/esp8266-http` has about 41 KB of
 heap in use and 9 KB free. Each goroutine costs a 4 KB stack. TLS does not
 fit.
 
+## The net package
+
+`netlink.Esplink` builds for the ESP8266, so programs that use the `net`
+package through `tinygo.org/x/drivers/netdev` run here too, see
+`examples/esp8266-net`. It keeps 2 TCP connections with 1 KB buffers each
+way, set by its `TCP` field. With it, that example has between 48.6 and
+51.3 KB of heap in use and frees down to 48.6 KB on each collection, which
+leaves little room: about 500 bytes at the worst point. TLS and access point
+mode are ESP32 only.
+
 ## Staying connected
 
 The libraries do not reconnect after the link drops. `Link` has the API of
