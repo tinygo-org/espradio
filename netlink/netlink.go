@@ -8,14 +8,12 @@ import (
 	"time"
 
 	"github.com/soypat/lneto"
-	"github.com/soypat/lneto/dhcp/dhcpv4"
 	"github.com/soypat/lneto/dns"
 	"github.com/soypat/lneto/tcp"
 	"github.com/soypat/lneto/tcp/rto"
 	"github.com/soypat/lneto/x/xnet"
 
 	nl "tinygo.org/x/drivers/netlink"
-	"tinygo.org/x/espradio"
 )
 
 const defaultHostname = "tinygo-espradio"
@@ -27,37 +25,6 @@ const dhcpTimeout = 10 * time.Second
 var pollBackoff = lneto.BackoffStrategy(func(_ uint) time.Duration {
 	return pollTime
 })
-
-// Esplink implements the Netlinker interface for the ESP32 WiFi interface, using the espradio package and an lneto Netstack.
-type Esplink struct {
-	params   *nl.ConnectParams
-	notifyCb func(nl.Event)
-
-	ns       xnet.Netstack
-	dhcpSrv  dhcpv4.Server
-	berkeley xnet.StackBerkeley
-	started  bool
-	link     espradio.Link
-
-	closingTimeout time.Duration
-	lastDial       tcp.ConnHandle
-	dialed         map[int]tcp.ConnHandle
-
-	// Config configures the radio and its driver.
-	Config espradio.Config
-
-	// TCP overrides the TCP buffer and pool sizes. Zero fields keep the defaults.
-	TCP TCPConfig
-
-	// TLS overrides the sizes of the TCP pool of TLS sockets, used after UseTLS.
-	// RxBufSize must hold a whole TLS record, RFC 8446 5.1.
-	TLS TCPConfig
-
-	// TLSHandshakeTimeout bounds the TLS handshake. Zero means no timeout.
-	TLSHandshakeTimeout time.Duration
-
-	tls tlsDialer
-}
 
 // TCPConfig sizes the TCP connections of the stack.
 type TCPConfig struct {
@@ -102,13 +69,7 @@ func (n *Esplink) NetConnect(params *nl.ConnectParams) error {
 		println("Esplink NetConnect: ssid:", params.Ssid)
 	}
 
-	n.link.Config = n.Config
-
-	n.link.LinkNotify(n.onLink)
-	err := n.link.LinkConnect(espradio.STAConfig{
-		SSID:     params.Ssid,
-		Password: params.Passphrase,
-	})
+	err := n.linkConnect(params.Ssid, params.Passphrase)
 	if err != nil {
 		if debug {
 			println("connect failed:", err)
@@ -127,8 +88,8 @@ func (n *Esplink) NetConnect(params *nl.ConnectParams) error {
 		Hostname:          params.Hostname,
 		MaxActiveUDPPorts: 2,
 		MaxActiveTCPPorts: 1,
-		PassivePeers:      64,
-	}, n.TCP.apply(defaultPool(4, 1024)))
+		PassivePeers:      passivePeers,
+	}, n.TCP.apply(defaultPool(poolSize, defaultRxBufSize)))
 	if err != nil {
 		if debug {
 			println("stack failed:", err)
@@ -143,7 +104,7 @@ func defaultPool(size uint16, rxBufSize int) xnet.TCPPoolConfig {
 	return xnet.TCPPoolConfig{
 		PoolSize:           size,
 		QueueSize:          4,
-		TxBufSize:          4096,
+		TxBufSize:          defaultTxBufSize,
 		RxBufSize:          rxBufSize,
 		EstablishedTimeout: 2 * time.Second,
 		ClosingTimeout:     2 * time.Second,
@@ -161,7 +122,7 @@ func newRTOTimer() tcp.Policy {
 }
 
 // startStack configures the lneto stack on nd and starts running it.
-func (n *Esplink) startStack(nd *espradio.NetDev, cfg xnet.StackConfig, pool xnet.TCPPoolConfig) error {
+func (n *Esplink) startStack(nd *netDev, cfg xnet.StackConfig, pool xnet.TCPPoolConfig) error {
 	hw, err := nd.HardwareAddr6()
 	if err != nil {
 		return err
@@ -174,20 +135,16 @@ func (n *Esplink) startStack(nd *espradio.NetDev, cfg xnet.StackConfig, pool xne
 		BackoffStack:  pollBackoff,
 		TCPPoolConfig: pool,
 	}
-	if n.tls.cfg != nil {
-		nscfg.TLSDialer = &n.tls
-		nscfg.TLSPoolConfig = n.TLS.apply(defaultPool(1, 18<<10))
-	}
+	n.configureTLS(&nscfg)
 	err = n.ns.Reset(nscfg)
 	if err != nil {
 		return err
 	}
 	n.closingTimeout = pool.ClosingTimeout
-	n.tls.n = n
 	n.berkeley = *xnet.NewBerkeleyStack(n.socket, n.ns.DialTLS)
 	n.started = true
 	go func() {
-		err := espradio.RunStack(context.Background(), nd, &n.ns)
+		err := runStack(nd, &n.ns)
 		if debug {
 			println("RunStack exited:", err.Error())
 		}
@@ -213,13 +170,6 @@ func (n *Esplink) setupDHCP() error {
 		n.notifyCb(nl.EventNetUp)
 	}
 	return nil
-}
-
-func (n *Esplink) onLink(connected bool) (int, espradio.STAConfig) {
-	if !connected && n.notifyCb != nil {
-		n.notifyCb(nl.EventNetDown)
-	}
-	return 0, espradio.STAConfig{}
 }
 
 // StackGo returns the underlying [xnet.StackGo] which can be used to
