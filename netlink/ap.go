@@ -4,7 +4,6 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/soypat/lneto"
 	"github.com/soypat/lneto/dhcp/dhcpv4"
 	"github.com/soypat/lneto/ipv4"
 	"github.com/soypat/lneto/x/xnet"
@@ -145,18 +144,11 @@ func (n *Esplink) NetConnectAP(params APConnectParams) error {
 	return nil
 }
 
-// apTCPPoolConfig returns the AP TCP pool configuration.
 func apTCPPoolConfig() xnet.TCPPoolConfig {
-	return xnet.TCPPoolConfig{
-		PoolSize:           2,
-		QueueSize:          4,
-		TxBufSize:          4096,
-		RxBufSize:          1024,
-		EstablishedTimeout: 10 * time.Second,
-		ClosingTimeout:     5 * time.Second,
-		NewBackoff:         func() lneto.BackoffStrategy { return pollBackoff },
-		NewPolicy:          newRTOTimer,
-	}
+	cfg := defaultPool(2, 1024)
+	cfg.EstablishedTimeout = 10 * time.Second
+	cfg.ClosingTimeout = 5 * time.Second
+	return cfg
 }
 
 // startDHCPServer serves DHCPv4 leases from subnet.
