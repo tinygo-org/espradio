@@ -96,3 +96,12 @@ func TestAllocBufferInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestRxRingAligned(t *testing.T) {
+	if !rxRingAligned(make([]byte, 8)) {
+		t.Fatal("aligned buffer reported misaligned")
+	}
+	if rxRingAligned(make([]byte, 9)[1:]) {
+		t.Fatal("misaligned buffer reported aligned")
+	}
+}
