@@ -155,7 +155,12 @@ func Connect(cfg STAConfig) error {
 		case C.SYSTEM_EVENT_STA_CONNECTED:
 			return nil
 		case C.SYSTEM_EVENT_STA_DISCONNECTED:
-			lastErr = &DisconnectError{Reason: linkReason.Get()}
+			// After a failed handshake the next attempt ends with the
+			// generic CONNECTION_FAIL, which would hide the real reason.
+			reason := linkReason.Get()
+			if _, ok := lastErr.(*DisconnectError); !ok || reason != reasonConnectionFail {
+				lastErr = &DisconnectError{Reason: reason}
+			}
 			linkEvent.Set(0)
 			if time.Now().Add(time.Second).Before(deadline) {
 				time.Sleep(500 * time.Millisecond)
@@ -214,6 +219,9 @@ func (e *DisconnectError) Error() string {
 	}
 	return "espradio: disconnected with reason " + itoa(int32(e.Reason))
 }
+
+// WIFI_REASON_CONNECTION_FAIL of wifi_err_reason_t.
+const reasonConnectionFail = 205
 
 type wifiErr struct {
 	op   string
