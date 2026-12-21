@@ -130,8 +130,11 @@ func main() {
 			lastHeap = time.Now()
 		}
 		post(seq)
-		watchdog.Update()
-		time.Sleep(postEvery - time.Since(start)%postEvery)
+		// The watchdog times out after at most 26 s, less than postEvery.
+		for time.Since(start) < postEvery {
+			watchdog.Update()
+			time.Sleep(time.Second)
+		}
 	}
 }
 
@@ -149,10 +152,10 @@ func dhcp(prev netip.Addr) netip.Addr {
 
 func syncClock() bool {
 	rstack := stack.StackAsync().StackRetrying(backoff)
-	var addrs [2]netip.Addr
+	var addrs [4]netip.Addr
 	n, err := rstack.DoLookupIP(addrs[:], dns.MustNewName("pool.ntp.org"), 5*time.Second, 2)
 	if err != nil || n == 0 {
-		println("NTP lookup failed")
+		println("NTP lookup:", errString(err))
 		return false
 	}
 	offset, err := rstack.DoNTP(addrs[0], 5*time.Second, 2)
@@ -167,10 +170,10 @@ func syncClock() bool {
 
 func post(seq int) {
 	rstack := stack.StackAsync().StackRetrying(backoff)
-	var addrs [2]netip.Addr
+	var addrs [4]netip.Addr
 	n, err := rstack.DoLookupIP(addrs[:], dns.MustNewName(host), 5*time.Second, 2)
 	if err != nil || n == 0 {
-		println(seq, "lookup of", host, "failed")
+		println(seq, "lookup of", host+":", errString(err))
 		return
 	}
 	watchdog.Update()
@@ -207,6 +210,13 @@ func post(seq int) {
 	}
 	conn.Abort()
 	println(seq, "POST", status, "rssi", esp8266.RSSI())
+}
+
+func errString(err error) string {
+	if err == nil {
+		return "no addresses"
+	}
+	return err.Error()
 }
 
 func printHeap() {
