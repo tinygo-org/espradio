@@ -413,6 +413,25 @@ var arenaPool []byte
 // rxRing keeps the RX ring backing memory reachable from Go.
 var rxRing []byte
 
+// allocBuffer calls alloc when set, otherwise def. Custom allocators must
+// return at least size bytes.
+func allocBuffer(alloc, def func(size int) []byte, size int) ([]byte, error) {
+	if alloc == nil {
+		return def(size), nil
+	}
+	buf := alloc(size)
+	if len(buf) < size {
+		return nil, ErrAllocSize
+	}
+	return buf, nil
+}
+
+// rxRingAligned reports whether buf starts on a 2-byte boundary, matching the
+// uint16_t len field at the end of the C RX frame.
+func rxRingAligned(buf []byte) bool {
+	return uintptr(unsafe.Pointer(&buf[0]))&1 == 0
+}
+
 func arenaStats() (used, capacity uint32) {
 	var u, c C.uint32_t
 	C.espradio_arena_stats(&u, &c)
@@ -445,13 +464,16 @@ const (
 
 var wifiEnabled uint32
 
-// enableFailed marks the Enable state terminal on the way out.  Every error
-// return in Enable goes through it, so a caller that retries gets
-// ErrEnableFailed rather than the misleading ErrAlreadyEnabled.  A package-level
-// function rather than a closure inside Enable: nothing in the driver's init path
-// should allocate when it does not have to.
+// enableFailed marks the Enable state terminal after hardware setup. Earlier
+// allocation failures use enableOff instead, because nothing else has run yet.
 func enableFailed(err error) error {
 	atomic.StoreUint32(&wifiEnabled, wifiStateFailed)
+	return err
+}
+
+// enableOff returns err and leaves Enable available for another attempt.
+func enableOff(err error) error {
+	atomic.StoreUint32(&wifiEnabled, wifiStateOff)
 	return err
 }
 
@@ -467,17 +489,20 @@ func enable(config Config) error {
 	// custom section the runtime does not zero.
 	C.espradio_isr_tables_init()
 
-	// Allocate the arena pool from the Go heap and hand it to C -- but only if
-	// nobody has already done so.  espradio_arena_init re-lays the whole pool as
-	// one free block, so calling it when BLEInit got there first would reset the
-	// heap underneath the live BT controller.  BLEInit already guards this the
-	// same way.
+	// Allocate the arena pool and hand it to C if nobody has already done so.
+	// espradio_arena_init re-lays the whole pool as one free block. Calling it
+	// when BLEInit got there first would reset the heap underneath the live BT
+	// controller. BLEInit already guards this the same way.
 	if arenaPool == nil {
 		poolSize := arenaPoolSize
 		if config.ArenaPoolSize > 0 {
 			poolSize = config.ArenaPoolSize
 		}
-		arenaPool = makeArenaPool(poolSize)
+		buf, err := allocBuffer(config.ArenaAlloc, makeArenaPool, poolSize)
+		if err != nil {
+			return enableOff(err)
+		}
+		arenaPool = buf
 		C.espradio_arena_init((*C.uint8_t)(unsafe.Pointer(&arenaPool[0])), C.size_t(len(arenaPool)))
 	}
 
@@ -486,7 +511,15 @@ func enable(config Config) error {
 		if config.RxRingSize > 0 {
 			frames = config.RxRingSize
 		}
-		rxRing = makeRxRing(max(frames, 2) * int(C.espradio_netif_rx_slot_size()))
+		ringSize := max(frames, 2) * int(C.espradio_netif_rx_slot_size())
+		buf, err := allocBuffer(config.RxRingAlloc, makeRxRing, ringSize)
+		if err != nil {
+			return enableOff(err)
+		}
+		if !rxRingAligned(buf) {
+			return enableOff(ErrAllocAlign)
+		}
+		rxRing = buf
 		C.espradio_netif_rx_ring_init(unsafe.Pointer(&rxRing[0]), C.size_t(len(rxRing)))
 	}
 

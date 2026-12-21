@@ -42,9 +42,15 @@ type Config struct {
 	// ArenaPoolSize overrides the default per-target arena pool size (bytes).
 	// Zero means use the target default.
 	ArenaPoolSize int
-	// RxRingSize overrides the default per-target RX ring size (frames).
-	// Zero means use the target default. ESP32 is capped at 6.
+	// RxRingSize overrides the default per-target RX ring size in frames.
+	// Zero uses the target default. RxRingAlloc can exceed the ESP32 cap.
 	RxRingSize int
+	// ArenaAlloc returns the arena backing buffer.
+	// It must have at least size bytes. Nil uses the target default.
+	ArenaAlloc func(size int) []byte
+	// RxRingAlloc returns the RX ring backing buffer.
+	// It must have at least size bytes and be 2-byte aligned.
+	RxRingAlloc func(size int) []byte
 	// MaxTxPower caps the TX power in units of 0.25 dBm, range 8 to 84.
 	// Zero keeps the blob default. See SetMaxTxPower.
 	MaxTxPower int8
@@ -80,6 +86,14 @@ type APConfig struct {
 
 // ErrAlreadyEnabled is returned by Enable when the radio is already enabled.
 var ErrAlreadyEnabled = errors.New("espradio: radio already enabled")
+
+// ErrAllocSize is returned when a Config allocator returns a buffer shorter
+// than the requested size.
+var ErrAllocSize = errors.New("espradio: allocator returned buffer shorter than requested")
+
+// ErrAllocAlign is returned when a Config allocator returns a misaligned
+// RX ring buffer.
+var ErrAllocAlign = errors.New("espradio: allocator returned misaligned RX ring buffer")
 
 // ErrEnableFailed is returned by Enable when an earlier call to it failed.  That
 // failure is not recoverable in software: the driver has no teardown path, so the
