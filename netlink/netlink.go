@@ -102,6 +102,12 @@ func (n *Esplink) NetConnect(params *nl.ConnectParams) error {
 		println("Esplink NetConnect: ssid:", params.Ssid)
 	}
 
+	if n.started && espradio.Connected() && n.params != nil &&
+		n.params.Ssid == params.Ssid && n.params.Passphrase == params.Passphrase {
+		// Still associated, for example after a DHCP timeout. Connect would time out.
+		return n.setupDHCP()
+	}
+
 	n.link.Config = n.Config
 
 	n.link.LinkNotify(n.onLink)
@@ -115,6 +121,8 @@ func (n *Esplink) NetConnect(params *nl.ConnectParams) error {
 		}
 		return err
 	}
+	p := *params
+	n.params = &p
 	if n.started {
 		// Reconnect keeps the running stack and only renews the lease.
 		return n.setupDHCP()
