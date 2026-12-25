@@ -759,6 +759,13 @@ var (
 	wifiStarted   uint32
 )
 
+// Connected reports whether the station is associated with an access point.
+func Connected() bool {
+	connectMu.Lock()
+	defer connectMu.Unlock()
+	return staLinkUp
+}
+
 // stringData passes string bytes to C without a copy. The C side copies them
 // by length, so no NUL and no C allocation is needed.
 func stringData(s string) *C.char {
