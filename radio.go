@@ -410,6 +410,31 @@ func kickSchedThrottled() {
 // be collected.  One large pool kept alive by this global is safe.
 var arenaPool []byte
 
+// arenaExtra keeps the memory that later radios add to the arena.
+var arenaExtra [][]byte
+
+// addArena gives the arena memory for a radio that starts. The first radio adds
+// arenaPoolSize and the others add arenaExtraSize. A size above 0 replaces both.
+func addArena(size int) {
+	if arenaPool != nil {
+		if size <= 0 {
+			size = arenaExtraSize
+		}
+		if size == 0 || !arenaCanGrow {
+			return
+		}
+		pool := make([]byte, size)
+		arenaExtra = append(arenaExtra, pool)
+		C.espradio_arena_add((*C.uint8_t)(unsafe.Pointer(&pool[0])), C.size_t(len(pool)))
+		return
+	}
+	if size <= 0 {
+		size = arenaPoolSize
+	}
+	arenaPool = makeArenaPool(size)
+	C.espradio_arena_add((*C.uint8_t)(unsafe.Pointer(&arenaPool[0])), C.size_t(len(arenaPool)))
+}
+
 // rxRing keeps the RX ring backing memory reachable from Go.
 var rxRing []byte
 
@@ -467,19 +492,7 @@ func enable(config Config) error {
 	// custom section the runtime does not zero.
 	C.espradio_isr_tables_init()
 
-	// Allocate the arena pool from the Go heap and hand it to C -- but only if
-	// nobody has already done so.  espradio_arena_init re-lays the whole pool as
-	// one free block, so calling it when BLEInit got there first would reset the
-	// heap underneath the live BT controller.  BLEInit already guards this the
-	// same way.
-	if arenaPool == nil {
-		poolSize := arenaPoolSize
-		if config.ArenaPoolSize > 0 {
-			poolSize = config.ArenaPoolSize
-		}
-		arenaPool = makeArenaPool(poolSize)
-		C.espradio_arena_init((*C.uint8_t)(unsafe.Pointer(&arenaPool[0])), C.size_t(len(arenaPool)))
-	}
+	addArena(config.ArenaPoolSize)
 
 	if rxRing == nil {
 		frames := rxRingSize

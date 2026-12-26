@@ -43,6 +43,15 @@ func (t VHCITransport) Write(buf []byte) (v int, err error) {
 	return
 }
 
+var bleArenaPoolSize int
+
+// SetBLEArenaPoolSize overrides how much arena memory (bytes) BLE adds when it
+// starts. Call it before BLEInit. Zero means use the target default.
+// ESP32 has a fixed arena, so there it only applies if BLE starts first.
+func SetBLEArenaPoolSize(size int) {
+	bleArenaPoolSize = size
+}
+
 // BLEInit initializes the BLE controller.
 // Must be called before using VHCITransport.
 func BLEInit() (err error) {

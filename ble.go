@@ -13,11 +13,11 @@ import (
 	"unsafe"
 )
 
-// bleArenaPoolSize is the arena the BT controller allocates from.
-//
 // The 22 NULL TX buffers in the ESP32-C3 boot log are not arena exhaustion.
 // The controller allocates those EM areas at the first advertise or connection.
-const bleArenaPoolSize = arenaPoolSize
+
+// bleArenaAdded stops a second BLEInit from adding memory again.
+var bleArenaAdded bool
 
 func (t VHCITransport) write(buf []byte) (int, error) {
 	if len(buf) == 0 {
@@ -34,12 +34,10 @@ func bleInit() error {
 		return err
 	}
 
-	// Ensure arena allocator is initialized. The BT blob needs malloc for
-	// internal function tables. If WiFi Enable() was already called, this
-	// is a no-op (arenaPool is already set).
-	if arenaPool == nil {
-		arenaPool = makeArenaPool(bleArenaPoolSize)
-		C.espradio_arena_init((*C.uint8_t)(unsafe.Pointer(&arenaPool[0])), C.size_t(len(arenaPool)))
+	// The BT blob allocates from the arena.
+	if !bleArenaAdded {
+		bleArenaAdded = true
+		addArena(bleArenaPoolSize)
 	}
 
 	// Start scheduler ticker if not already running (provides periodic
