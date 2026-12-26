@@ -877,7 +877,17 @@ func disconnect() error {
 	if code := C.esp_wifi_disconnect_internal(); code != C.ESP_OK {
 		return makeError(code)
 	}
+	// The disconnect event comes later. Wait for it so a following connect does not get it.
+	for i := 0; i < 100 && linkUp(); i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
 	return nil
+}
+
+func linkUp() bool {
+	connectMu.Lock()
+	defer connectMu.Unlock()
+	return staLinkUp
 }
 
 func rssi() (int, error) {
