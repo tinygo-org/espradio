@@ -455,6 +455,22 @@ func enableFailed(err error) error {
 	return err
 }
 
+// hardwareReady is set after the first radio has reset the modem.
+var hardwareReady bool
+
+// initHardwareOnce resets the modem for the first radio only. The reset covers
+// all radios, so a later one would stop a radio that already runs.
+func initHardwareOnce() error {
+	if hardwareReady {
+		return nil
+	}
+	if err := initHardware(); err != nil {
+		return err
+	}
+	hardwareReady = true
+	return nil
+}
+
 func enable(config Config) error {
 	if !atomic.CompareAndSwapUint32(&wifiEnabled, wifiStateOff, wifiStateOn) {
 		if atomic.LoadUint32(&wifiEnabled) == wifiStateFailed {
@@ -496,7 +512,7 @@ func enable(config Config) error {
 	time.Sleep(schedTickerMs * time.Millisecond)
 	// Checked rather than discarded, matching BLEInit.  Every target returns nil
 	// today, so this is a guard against a future one that does not.
-	if err := initHardware(); err != nil {
+	if err := initHardwareOnce(); err != nil {
 		return enableFailed(err)
 	}
 	C.espradio_ensure_osi_ptr()
