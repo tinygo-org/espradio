@@ -179,3 +179,15 @@ The `esp32c6` and `esp32c5` need a TinyGo version with WiFi support for these ch
 On the [XIAO-ESP32C6](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/) set GPIO3 low to turn on the RF switch. Set GPIO14 high to use an external antenna on the U.FL connector, or low for the built-in antenna.
 
 On the `esp32` the Bluetooth controller needs 64 KB of RAM at a fixed address. TinyGo keeps this memory free only for a program that uses Bluetooth, thus a WiFi program has the full heap.
+
+The `esp32c3` does not have enough RAM for Bluetooth and the TCP/IP stack with the default buffers. Use smaller buffers, and set them before you connect to WiFi and start Bluetooth.
+
+```go
+link := netlink.Esplink{
+	Config: espradio.Config{RxRingSize: 4},
+	TCP:    netlink.TCPConfig{PoolSize: 2, TxBufSize: 2048},
+}
+espradio.SetBLEArenaPoolSize(24 * 1024)
+```
+
+With these settings, a listener can hold 2 TCP connections at once.
