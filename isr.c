@@ -220,6 +220,11 @@ int32_t espradio_queue_send_from_isr(void *queue, void *item, void *hptw) {
 #ifdef __XTENSA__
     uint32_t ps;
     __asm__ volatile("rsil %0, 3" : "=r"(ps) :: "memory");
+#else
+    /* TinyGo interrupt handlers nest, so clear mstatus.MIE during the push.
+     * RISC-V Privileged Architecture, section 3.1.6.1. */
+    uint32_t mstatus;
+    __asm__ volatile("csrrci %0, mstatus, 8" : "=r"(mstatus) :: "memory");
 #endif
     uint32_t head = s_isr_ring_head;
     uint32_t next = (head + 1u) % ESPRADIO_ISR_RING_SIZE;
@@ -227,6 +232,8 @@ int32_t espradio_queue_send_from_isr(void *queue, void *item, void *hptw) {
         s_isr_ring_drops++;
 #ifdef __XTENSA__
         __asm__ volatile("wsr %0, ps; rsync" :: "r"(ps) : "memory");
+#else
+        __asm__ volatile("csrs mstatus, %0" :: "r"(mstatus & 8u) : "memory");
 #endif
         return 0;
     }
@@ -240,6 +247,8 @@ int32_t espradio_queue_send_from_isr(void *queue, void *item, void *hptw) {
     s_isr_ring_head = next;
 #ifdef __XTENSA__
     __asm__ volatile("wsr %0, ps; rsync" :: "r"(ps) : "memory");
+#else
+    __asm__ volatile("csrs mstatus, %0" :: "r"(mstatus & 8u) : "memory");
 #endif
     return 1;
 }
