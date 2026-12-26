@@ -148,8 +148,7 @@ func ieee802154Enable(cfg *IEEE802154Config) error {
 		return err
 	}
 	if arenaPool == nil {
-		arenaPool = makeArenaPool(arenaPoolSize)
-		C.espradio_arena_init((*C.uint8_t)(unsafe.Pointer(&arenaPool[0])), C.size_t(len(arenaPool)))
+		addArena(0)
 	}
 	if !schedStarted {
 		startSchedTicker()

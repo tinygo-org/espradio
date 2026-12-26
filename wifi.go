@@ -39,8 +39,10 @@ func (l LogLevel) String() string {
 // Config configures the radio and its driver.
 type Config struct {
 	Logging LogLevel
-	// ArenaPoolSize overrides the default per-target arena pool size (bytes).
-	// Zero means use the target default.
+	// ArenaPoolSize overrides how much arena memory (bytes) WiFi adds when it
+	// starts. Zero means use the target default. ESP32 has a fixed arena, so
+	// there it only applies if WiFi starts first.
+	// For BLE, see SetBLEArenaPoolSize.
 	ArenaPoolSize int
 	// RxRingSize overrides the default per-target RX ring size (frames).
 	// Zero means use the target default. ESP32 is capped at 6.

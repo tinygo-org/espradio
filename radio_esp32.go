@@ -52,8 +52,14 @@ const ticksPerSecond = 16_000_000
 // .bss), so it uses whatever space is left there.
 const arenaPoolSize = 48 * 1024
 
+// arenaExtraSize is what each radio after the first adds to the arena.
+const arenaExtraSize = 0
+
 // rxRingSize is the default RX ring size in frames.
 const rxRingSize = 6
+
+// The arena region is fixed, so other radios cannot add memory.
+const arenaCanGrow = false
 
 // Linker symbols bounding the dedicated arena region (remainder of DRAM1).
 //
