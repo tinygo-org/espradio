@@ -75,6 +75,9 @@ const ticksPerSecond = 16_000_000
 // C3 has only 321KB DRAM total, however 48KB is required for the arena pool for netlink.
 const arenaPoolSize = 48 * 1024
 
+// arenaExtraSize is what each radio after the first adds to the arena.
+const arenaExtraSize = 32 * 1024
+
 // rxRingSize is the default RX ring size in frames.
 const rxRingSize = 8
 

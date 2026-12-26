@@ -714,8 +714,8 @@ int espradio_vhci_write(const uint8_t *data, int len) {
 /* ─── Controller start ─── */
 
 static void ble_config_init(esp_bt_controller_config_t *cfg) {
-    /* Same values as create_ble_config() in esp-hal os_adapter_esp32c6.rs and
-     * os_adapter_esp32c5.rs. */
+    /* Values from create_ble_config() in esp-hal os_adapter_esp32c6.rs and
+     * os_adapter_esp32c5.rs, but with 4 connections and not 2. */
     memset(cfg, 0, sizeof(*cfg));
     cfg->config_version = CONFIG_VERSION;
     cfg->ble_ll_resolv_list_size = 4;
@@ -737,7 +737,7 @@ static void ble_config_init(esp_bt_controller_config_t *cfg) {
     cfg->ble_scan_rsp_data_max_len = 31;
     cfg->ble_ll_cfg_num_hci_cmd_pkts = 1;
     cfg->ble_ll_ctrl_proc_timeout_ms = 40000;
-    cfg->nimble_max_connections = 2;
+    cfg->nimble_max_connections = 4;
     cfg->ble_whitelist_size = 12;
     cfg->ble_acl_buf_size = 255;
     cfg->ble_acl_buf_count = 24;
@@ -762,7 +762,7 @@ static void ble_config_init(esp_bt_controller_config_t *cfg) {
     cfg->vhci_enabled = 1;
     cfg->ch39_txpwr = 9;
     cfg->adv_rsv_cnt = 1;
-    cfg->conn_rsv_cnt = 2;
+    cfg->conn_rsv_cnt = 4;
     cfg->priority_level_cfg = (1u << 4) | (1u << 2);
     cfg->config_magic = CONFIG_MAGIC;
 }

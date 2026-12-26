@@ -42,6 +42,9 @@ const ticksPerSecond = 16_000_000
 
 const arenaPoolSize = 48 * 1024
 
+// arenaExtraSize is what each radio after the first adds to the arena.
+const arenaExtraSize = 32 * 1024
+
 const rxRingSize = 8
 
 func wifiISRHandler(interrupt.Interrupt) {
