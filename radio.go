@@ -759,6 +759,11 @@ var (
 	wifiStarted   uint32
 )
 
+// Connected reports whether the station is associated with an access point.
+func Connected() bool {
+	return C.espradio_netif_connected() != 0
+}
+
 // stringData passes string bytes to C without a copy. The C side copies them
 // by length, so no NUL and no C allocation is needed.
 func stringData(s string) *C.char {
@@ -872,7 +877,17 @@ func disconnect() error {
 	if code := C.esp_wifi_disconnect_internal(); code != C.ESP_OK {
 		return makeError(code)
 	}
+	// The disconnect event comes later. Wait for it so a following connect does not get it.
+	for i := 0; i < 100 && linkUp(); i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
 	return nil
+}
+
+func linkUp() bool {
+	connectMu.Lock()
+	defer connectMu.Unlock()
+	return staLinkUp
 }
 
 func rssi() (int, error) {
