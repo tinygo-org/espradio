@@ -198,6 +198,16 @@ func TestTLSConnCloseReleases(t *testing.T) {
 	}
 }
 
+func TestAPPoolUsesRTOTimer(t *testing.T) {
+	newPolicy := apTCPPoolConfig().NewPolicy
+	if newPolicy == nil {
+		t.Fatal("AP TCP pool NewPolicy is nil")
+	}
+	if _, ok := newPolicy().(*rto.Timer); !ok {
+		t.Fatalf("AP TCP pool NewPolicy returned %T; want *rto.Timer", newPolicy())
+	}
+}
+
 func TestNewRTOTimer(t *testing.T) {
 	a, ok := newRTOTimer().(*rto.Timer)
 	if !ok {

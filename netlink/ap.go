@@ -4,7 +4,6 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/soypat/lneto"
 	"github.com/soypat/lneto/dhcp/dhcpv4"
 	"github.com/soypat/lneto/ipv4"
 	"github.com/soypat/lneto/x/xnet"
@@ -110,15 +109,7 @@ func (n *Esplink) NetConnectAP(params APConnectParams) error {
 		MaxActiveTCPPorts:   uint16(params.MaxTCPPorts),
 		PassivePeers:        params.PassivePeers,
 		AcceptIPv4Broadcast: true,
-	}, n.TCP.apply(xnet.TCPPoolConfig{
-		PoolSize:           2,
-		QueueSize:          4,
-		TxBufSize:          4096,
-		RxBufSize:          1024,
-		EstablishedTimeout: 10 * time.Second,
-		ClosingTimeout:     5 * time.Second,
-		NewBackoff:         func() lneto.BackoffStrategy { return pollBackoff },
-	}))
+	}, n.TCP.apply(apTCPPoolConfig()))
 	if err != nil {
 		if debug {
 			println("stack failed:", err)
@@ -151,6 +142,13 @@ func (n *Esplink) NetConnectAP(params APConnectParams) error {
 		println("Esplink NetConnectAP: stack started, addr:", params.StaticAddr.String())
 	}
 	return nil
+}
+
+func apTCPPoolConfig() xnet.TCPPoolConfig {
+	cfg := defaultPool(2, 1024)
+	cfg.EstablishedTimeout = 10 * time.Second
+	cfg.ClosingTimeout = 5 * time.Second
+	return cfg
 }
 
 // startDHCPServer serves DHCPv4 leases from subnet.
