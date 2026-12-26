@@ -240,6 +240,7 @@ func (n *Esplink) StackAsync() *xnet.StackAsync { return n.ns.StackAsync() }
 
 // NetDisconnect device from network
 func (n *Esplink) NetDisconnect() {
+	n.params = nil
 	n.link.LinkDisconnect()
 }
 

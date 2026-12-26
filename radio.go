@@ -761,9 +761,7 @@ var (
 
 // Connected reports whether the station is associated with an access point.
 func Connected() bool {
-	connectMu.Lock()
-	defer connectMu.Unlock()
-	return staLinkUp
+	return C.espradio_netif_connected() != 0
 }
 
 // stringData passes string bytes to C without a copy. The C side copies them
