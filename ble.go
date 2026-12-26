@@ -30,7 +30,7 @@ func (t VHCITransport) write(buf []byte) (int, error) {
 func bleInit() error {
 	// Ensure radio hardware is powered up (clocks, power domain, modem reset).
 	// This is normally done by Enable() for WiFi, but BLE may be used standalone.
-	if err := initHardware(); err != nil {
+	if err := initHardwareOnce(); err != nil {
 		return err
 	}
 

@@ -144,7 +144,7 @@ func ieee802154Enable(cfg *IEEE802154Config) error {
 	}
 	interrupt.Restore(mask)
 
-	if err := initHardware(); err != nil {
+	if err := initHardwareOnce(); err != nil {
 		return err
 	}
 	if arenaPool == nil {
