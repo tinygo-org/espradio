@@ -18,6 +18,7 @@ import "C"
 import (
 	"device/esp"
 	"runtime/interrupt"
+	"unsafe"
 
 	_ "tinygo.org/x/espradio/esp32s3"
 )
@@ -69,6 +70,23 @@ const arenaPoolSize = 48 * 1024
 
 // rxRingSize is the default RX ring size in frames.
 const rxRingSize = 16
+
+// makeArenaPool returns a slice over the static .bss arena in internal DRAM.
+// It stays out of the Go heap, which may live in PSRAM on this target.
+func makeArenaPool(size int) []byte {
+	if region := int(C.espradio_arena_static_size()); size > region {
+		size = region
+	}
+	return unsafe.Slice((*byte)(C.espradio_arena_static()), size)
+}
+
+// makeRxRing returns a slice over the static .bss RX ring in internal DRAM.
+func makeRxRing(size int) []byte {
+	if region := int(C.espradio_netif_rx_ring_static_size()); size > region {
+		size = region
+	}
+	return unsafe.Slice((*byte)(C.espradio_netif_rx_ring_static()), size)
+}
 
 // ESP32-S3 (Xtensa): don't run the blob ISR from interrupt context — the deep
 // windowed call chains can overflow the interrupted goroutine's 8KB stack.

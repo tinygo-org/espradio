@@ -445,11 +445,7 @@ const (
 
 var wifiEnabled uint32
 
-// enableFailed marks the Enable state terminal on the way out.  Every error
-// return in Enable goes through it, so a caller that retries gets
-// ErrEnableFailed rather than the misleading ErrAlreadyEnabled.  A package-level
-// function rather than a closure inside Enable: nothing in the driver's init path
-// should allocate when it does not have to.
+// enableFailed marks the Enable state terminal after hardware setup.
 func enableFailed(err error) error {
 	atomic.StoreUint32(&wifiEnabled, wifiStateFailed)
 	return err
@@ -483,11 +479,10 @@ func enable(config Config) error {
 	// custom section the runtime does not zero.
 	C.espradio_isr_tables_init()
 
-	// Allocate the arena pool from the Go heap and hand it to C -- but only if
-	// nobody has already done so.  espradio_arena_init re-lays the whole pool as
-	// one free block, so calling it when BLEInit got there first would reset the
-	// heap underneath the live BT controller.  BLEInit already guards this the
-	// same way.
+	// Allocate the arena pool and hand it to C if nobody has already done so.
+	// espradio_arena_init re-lays the whole pool as one free block. Calling it
+	// when BLEInit got there first would reset the heap underneath the live BT
+	// controller. BLEInit already guards this the same way.
 	if arenaPool == nil {
 		poolSize := arenaPoolSize
 		if config.ArenaPoolSize > 0 {
@@ -502,7 +497,8 @@ func enable(config Config) error {
 		if config.RxRingSize > 0 {
 			frames = config.RxRingSize
 		}
-		rxRing = makeRxRing(max(frames, 2) * int(C.espradio_netif_rx_slot_size()))
+		ringSize := max(frames, 2) * int(C.espradio_netif_rx_slot_size())
+		rxRing = makeRxRing(ringSize)
 		C.espradio_netif_rx_ring_init(unsafe.Pointer(&rxRing[0]), C.size_t(len(rxRing)))
 	}
 

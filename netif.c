@@ -294,11 +294,17 @@ typedef struct {
 
 /* On ESP32, the RX ring lives in the dedicated DRAM1 region (SRAM1 pool 7/6)
  * to free ~9.6 KB of SRAM2 for the Go GC heap.  The linker script's .rxring
- * section sits before the arena in DRAM1.  On other targets Go allocates the
- * ring and passes it to espradio_netif_rx_ring_init. */
+ * section sits before the arena in DRAM1.  On ESP32-S3 it lives in .bss, so
+ * the ring stays in internal DRAM even when the Go heap is in PSRAM.  On other
+ * targets Go allocates the ring and passes it to espradio_netif_rx_ring_init. */
 #if CONFIG_IDF_TARGET_ESP32
 static espradio_rx_frame_t s_rx_ring_static[6] __attribute__((section(".rxring")));
+#elif CONFIG_IDF_TARGET_ESP32S3
+/* Must match rxRingSize in radio_esp32s3.go. */
+static espradio_rx_frame_t s_rx_ring_static[16];
+#endif
 
+#if CONFIG_IDF_TARGET_ESP32 || CONFIG_IDF_TARGET_ESP32S3
 void *espradio_netif_rx_ring_static(void) { return s_rx_ring_static; }
 size_t espradio_netif_rx_ring_static_size(void) { return sizeof(s_rx_ring_static); }
 #endif

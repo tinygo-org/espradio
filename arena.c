@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include <string.h>
 #include <stdio.h>
+#include "sdkconfig.h"
 
 /* Arena allocator: boundary-tag free-list allocator inside a Go-allocated pool.
  *
@@ -46,6 +47,15 @@
 static uint8_t *arena_base;
 static size_t   arena_cap;
 static uint8_t *free_list;   /* singly-linked list of free blocks */
+
+/* shortcut: S3 keeps the arena in .bss instead of a linker-reserved region;
+ * switch to a linker region if per-target sizing is needed. */
+#if CONFIG_IDF_TARGET_ESP32S3
+#define ESPRADIO_ARENA_STATIC_SIZE (48 * 1024)
+static uint8_t s_arena_static[ESPRADIO_ARENA_STATIC_SIZE];
+void *espradio_arena_static(void) { return s_arena_static; }
+size_t espradio_arena_static_size(void) { return sizeof(s_arena_static); }
+#endif
 
 #if 0
 #define ARENA_DBG(...) printf(__VA_ARGS__)
