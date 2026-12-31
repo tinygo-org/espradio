@@ -44,6 +44,9 @@ type Config struct {
 	// there it only applies if WiFi starts first.
 	// For BLE, see SetBLEArenaPoolSize.
 	ArenaPoolSize int
+	// ArenaPool is at least 32 KB of internal DMA RAM to use as the arena, instead of ArenaPoolSize.
+	// Do not use it after Enable. On ESP32 it replaces the fixed arena, also for BLE started later.
+	ArenaPool []byte
 	// RxRingSize overrides the default per-target RX ring size (frames).
 	// Zero means use the target default. ESP32 is capped at 6.
 	RxRingSize int
@@ -87,6 +90,9 @@ var ErrAlreadyEnabled = errors.New("espradio: radio already enabled")
 // failure is not recoverable in software: the driver has no teardown path, so the
 // device has to be reset before the radio can be brought up again.
 var ErrEnableFailed = errors.New("espradio: earlier Enable failed, reset required")
+
+// ErrArenaPoolTooSmall is returned by Enable when Config.ArenaPool is under 32 KB.
+var ErrArenaPoolTooSmall = errors.New("espradio: arena pool too small")
 
 // ErrNotConnected is returned when the station is not connected to an AP.
 var ErrNotConnected = errors.New("espradio: station not connected")

@@ -423,16 +423,34 @@ func addArena(size int) {
 		if size == 0 || !arenaCanGrow {
 			return
 		}
-		pool := make([]byte, size)
-		arenaExtra = append(arenaExtra, pool)
-		C.espradio_arena_add((*C.uint8_t)(unsafe.Pointer(&pool[0])), C.size_t(len(pool)))
+		addArenaPool(make([]byte, size))
 		return
 	}
 	if size <= 0 {
 		size = arenaPoolSize
 	}
-	arenaPool = makeArenaPool(size)
-	C.espradio_arena_add((*C.uint8_t)(unsafe.Pointer(&arenaPool[0])), C.size_t(len(arenaPool)))
+	addArenaPool(makeArenaPool(size))
+}
+
+// minArenaPool is the same minimum as for the ESP32 arena in TinyGo targets/esp32.ld.
+const minArenaPool = 32 * 1024
+
+// checkArenaPool accepts an empty pool, which selects the default arena.
+func checkArenaPool(pool []byte) error {
+	if len(pool) > 0 && len(pool) < minArenaPool {
+		return ErrArenaPoolTooSmall
+	}
+	return nil
+}
+
+// addArenaPool gives pool to the arena and keeps it reachable.
+func addArenaPool(pool []byte) {
+	if arenaPool == nil {
+		arenaPool = pool
+	} else {
+		arenaExtra = append(arenaExtra, pool)
+	}
+	C.espradio_arena_add((*C.uint8_t)(unsafe.Pointer(&pool[0])), C.size_t(len(pool)))
 }
 
 // rxRing keeps the RX ring backing memory reachable from Go.
@@ -497,6 +515,9 @@ func initHardwareOnce() error {
 }
 
 func enable(config Config) error {
+	if err := checkArenaPool(config.ArenaPool); err != nil {
+		return err
+	}
 	if !atomic.CompareAndSwapUint32(&wifiEnabled, wifiStateOff, wifiStateOn) {
 		if atomic.LoadUint32(&wifiEnabled) == wifiStateFailed {
 			return ErrEnableFailed
@@ -508,7 +529,11 @@ func enable(config Config) error {
 	// custom section the runtime does not zero.
 	C.espradio_isr_tables_init()
 
-	addArena(config.ArenaPoolSize)
+	if len(config.ArenaPool) > 0 {
+		addArenaPool(config.ArenaPool)
+	} else {
+		addArena(config.ArenaPoolSize)
+	}
 
 	if rxRing == nil {
 		frames := rxRingSize
