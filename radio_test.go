@@ -33,3 +33,22 @@ func TestBoolToInt(t *testing.T) {
 		t.Errorf("boolToInt(false) = %v; want 0", got)
 	}
 }
+
+func TestCheckArenaPool(t *testing.T) {
+	pool := make([]byte, minArenaPool)
+	tests := []struct {
+		pool []byte
+		want error
+	}{
+		{nil, nil},
+		{pool[:0], nil},
+		{pool[:1], ErrArenaPoolTooSmall},
+		{pool[:minArenaPool-1], ErrArenaPoolTooSmall},
+		{pool, nil},
+	}
+	for _, tt := range tests {
+		if got := checkArenaPool(tt.pool); got != tt.want {
+			t.Errorf("%d bytes: got %v, want %v", len(tt.pool), got, tt.want)
+		}
+	}
+}
