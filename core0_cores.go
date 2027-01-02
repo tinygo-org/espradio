@@ -5,8 +5,6 @@ package espradio
 import (
 	"machine"
 	"sync"
-	"sync/atomic"
-	"time"
 	"unsafe"
 )
 
@@ -61,24 +59,4 @@ func onCore0(fn func()) {
 		close(done)
 	}()
 	<-done
-}
-
-// A channel send from an interrupt can take the scheduler lock, which the
-// interrupted core may already hold. So the interrupt only sets a flag.
-var schedKicked atomic.Uint32
-
-func initKick() {}
-
-func kickSched() {
-	schedKicked.Store(1)
-}
-
-// waitSchedKick waits for a kick or for one scheduler tick.
-func waitSchedKick() {
-	for i := 0; i < schedTickerMs; i++ {
-		if schedKicked.Swap(0) != 0 {
-			return
-		}
-		time.Sleep(time.Millisecond)
-	}
 }

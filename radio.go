@@ -299,7 +299,7 @@ func espradio_pump_sched_once() {
 	pumpSched()
 }
 
-// kickSched wakes the scheduler goroutine immediately. It is in core0_*.go.
+// kickSched wakes the scheduler goroutine immediately. It is in kick.go.
 //
 // Use this only for a real hardware event, which must be serviced now.  Every
 // other caller should use kickSchedThrottled: the ticker is woken by the kick,
